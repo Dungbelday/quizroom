@@ -74,6 +74,21 @@ textarea{width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--l
 .eh{display:flex;justify-content:space-between;align-items:center;font-weight:600;margin-bottom:6px}
 .xs{padding:4px 9px;font-size:.85rem}
 #room.solo .ph{display:none}
+main{padding-top:58px}
+.sbtn{position:fixed;left:10px;top:calc(10px + env(safe-area-inset-top,0px));z-index:40;background:#fff;color:var(--pri);border:0;border-radius:999px;padding:8px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}
+.side{position:fixed;left:0;top:0;bottom:0;width:min(300px,86vw);background:var(--card);color:var(--tx);z-index:45;padding:calc(14px + env(safe-area-inset-top,0px)) 14px 14px;overflow-y:auto;box-shadow:4px 0 18px rgba(0,0,0,.35)}
+.sh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.sh2{font-weight:700;margin:16px 0 8px}
+.sitem{display:block;width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-bottom:7px;cursor:pointer;color:var(--tx);font:inherit}
+.sitem small{display:block;color:var(--mut)}
+.sitem:hover{border-color:var(--pri)}
+.hrow{padding:10px 0;border-bottom:1px solid var(--line)}
+.chart{display:flex;gap:6px;align-items:flex-end;overflow-x:auto;padding:4px 2px}
+.col{display:flex;flex-direction:column;align-items:center;min-width:34px}
+.val{font-size:.7rem;color:var(--mut)}
+.barv{width:24px;height:90px;background:var(--line);border-radius:6px;display:flex;align-items:flex-end;overflow:hidden}
+.barv i{display:block;width:100%;background:linear-gradient(180deg,var(--pri2),var(--pri))}
+.lbl{font-size:.7rem;color:var(--mut)}
 #rmode{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font:inherit;margin-bottom:10px}
 .prow{padding:9px 0;border-bottom:1px solid var(--line)}
 .ph2{display:flex;justify-content:space-between;gap:8px;font-weight:600;margin-bottom:5px}
@@ -124,6 +139,8 @@ body{background:linear-gradient(160deg,#7c3aed 0%,#5b21b6 55%,#3b0f8c 100%) fixe
 </style>
 </head>
 <body>
+<button class="sbtn" id="sbtn">📁 Phòng đã tạo</button>
+<aside class="side hide" id="side"><div class="sh"><b>📁 Phòng đã tạo</b><button class="g xs" id="sx" aria-label="Đóng">✕</button></div><div id="mine" class="slist sub">Đang tải...</div><div class="sh2">🕘 Gần đây</div><div id="recent" class="slist sub"></div></aside>
 <main>
 
 <section id="home">
@@ -151,6 +168,8 @@ body{background:linear-gradient(160deg,#7c3aed 0%,#5b21b6 55%,#3b0f8c 100%) fixe
   <div class="card ph"><h2>🏆 Kết quả mọi người</h2><div id="board" class="sub">Chưa có ai làm bài.</div></div>
 
   <div class="card ph"><h2>📊 Tiến độ làm bài</h2><div id="prog" class="sub">Chưa có dữ liệu.</div></div>
+
+  <div class="card ph"><h2>📈 Lịch sử các lần làm (theo %)</h2><div id="hist" class="sub">Chưa có lịch sử.</div></div>
 
   <div class="card hide" id="hostbox"><h2>📤 Tải đề lên (chủ phòng)</h2>
     <div class="row" style="margin:0 0 6px"><input type="password" id="akey" placeholder="Khóa API Gemini (bắt đầu bằng AIza...)" autocomplete="off" style="margin:0;flex:1;min-width:200px"><button class="g" id="aks">Lưu khóa</button></div>
@@ -190,9 +209,10 @@ body{background:linear-gradient(160deg,#7c3aed 0%,#5b21b6 55%,#3b0f8c 100%) fixe
 import {firebaseConfig} from './firebase-config.js';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {getAuth,signInAnonymously} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import {getFirestore,doc,collection,getDoc,setDoc,updateDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import {getFirestore,doc,collection,getDoc,setDoc,updateDoc,onSnapshot,query,where} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 function wrap(s){return{exists:s.exists(),data:function(){return s.data()},id:s.id}}
 function makeDb(fs){return{
+  byHost:function(uid,cb,eb){return onSnapshot(query(collection(fs,'rooms'),where('hostId','==',uid)),function(q){cb(q.docs.map(function(d){return{id:d.id,data:d.data()}}))},eb)},
   doc:function(p){return{
     get:async function(){return wrap(await getDoc(doc(fs,p)))},
     set:function(d){return setDoc(doc(fs,p),d)},
@@ -208,18 +228,26 @@ var SAMPLE={limits:async function(){return{images:true}},json:async function(pro
   for(var i=0;i<im.length;i++)parts.push({inline_data:{mime_type:im[i].type||'image/jpeg',data:await b64(im[i])}});
   parts.push({text:prompt});
   var body=JSON.stringify({contents:[{role:'user',parts:parts}],generationConfig:{responseMimeType:'application/json',temperature:0,maxOutputTokens:16000}});
-  var custom=(lsGet('qz_model')||'').trim(),list=custom?[custom]:MODELS,lastErr='';
+  var custom=(lsGet('qz_model')||'').trim(),list=custom?[custom].concat(MODELS.filter(function(m){return m!==custom})):MODELS,lastErr='',busy=false,note=document.getElementById('st');
+  function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
   for(var k=0;k<list.length;k++){
-    var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+list[k]+':generateContent',{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},body:body});
-    var j=await r.json().catch(function(){return{}});
-    if(r.ok){
-      var c=j.candidates&&j.candidates[0],t=((c&&c.content&&c.content.parts)||[]).map(function(p){return p.text||''}).join('').replace(/```json|```/g,'').trim();
-      if(!t)throw new Error('Gemini không trả kết quả (có thể nội dung bị chặn hoặc ảnh quá mờ).');
-      return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}
-    lastErr=(j.error&&j.error.message)||('HTTP '+r.status);
-    if(r.status===429)throw new Error('Gemini báo hết lượt miễn phí tạm thời (quá nhiều yêu cầu). Đợi vài phút rồi thử lại. '+lastErr);
-    if(r.status===400&&/API key/i.test(lastErr))throw new Error('Khóa Gemini không hợp lệ. '+lastErr);
-    if(r.status!==404&&r.status!==403)throw new Error(lastErr)}
+    for(var a=0;a<3;a++){
+      var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+list[k]+':generateContent',{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},body:body});
+      var j=await r.json().catch(function(){return{}});
+      if(r.ok){
+        var c=j.candidates&&j.candidates[0],t=((c&&c.content&&c.content.parts)||[]).map(function(p){return p.text||''}).join('').replace(/```json|```/g,'').trim();
+        if(!t)throw new Error('Gemini không trả kết quả (có thể nội dung bị chặn hoặc ảnh quá mờ).');
+        return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}
+      lastErr=(j.error&&j.error.message)||('HTTP '+r.status);
+      if(r.status===404||r.status===403)break;
+      if(r.status===503||r.status===500||r.status===429){
+        busy=true;
+        if(a<2){note.className='msg';note.textContent='Gemini đang quá tải ('+list[k]+'), tự thử lại sau vài giây... ('+(a+1)+'/3)';await sleep(3000*(a+1));continue}
+        break}
+      if(/API key/i.test(lastErr))throw new Error('Khóa Gemini không hợp lệ. '+lastErr);
+      throw new Error(lastErr)}
+    if(k<list.length-1){note.className='msg';note.textContent='Chuyển sang model khác...'}}
+  if(busy)throw new Error('Gemini đang quá tải hoặc hết lượt miễn phí ở mọi model đã thử. Hãy đợi vài phút rồi bấm Trích câu hỏi lại. '+lastErr);
   throw new Error('Không dùng được model nào ('+list.join(', ')+'). Hãy nhập tên model hiện có ở ô "Tên model". '+lastErr)}};
 (function(){
 var $=function(i){return document.getElementById(i)};
@@ -286,6 +314,32 @@ function renderProg(){
 }
 $('cp').onclick=function(){try{navigator.clipboard.writeText(location.href);$('cp').textContent='Đã sao chép ✓'}catch(e){$('cp').textContent='Mã: '+S.code}};
 
+function fmtDate(t){try{return new Date(t).toLocaleDateString('vi-VN')}catch(e){return ''}}
+function sitem(code,title,sub,icon){var b=el('button','sitem');b.appendChild(document.createTextNode(icon+' '+title));b.appendChild(el('small','',code+(sub?' · '+sub:'')));b.onclick=function(){$('side').classList.add('hide');location.hash='r-'+code};return b}
+function renderMine(){var box=$('mine');box.textContent='';var a=(S.mine||[]).slice().sort(function(x,y){return (y.data.createdAt||0)-(x.data.createdAt||0)});
+  if(!a.length){box.textContent='Bạn chưa tạo phòng nào.';return}
+  a.forEach(function(x){var d=x.data;box.appendChild(sitem(x.id,d.title||x.id,fmtDate(d.createdAt),d.mode==='homework'?'📚':'🎮'))})}
+function recents(){try{return JSON.parse(ls('qz_recent')||'[]')}catch(e){return[]}}
+function renderRecent(){var box=$('recent');box.textContent='';var a=recents();if(!a.length){box.textContent='Chưa có.';return}a.forEach(function(x){box.appendChild(sitem(x.code,x.title,'','🕘'))})}
+function remember(code,title){var a=recents().filter(function(x){return x.code!==code});a.unshift({code:code,title:title});ls('qz_recent',JSON.stringify(a.slice(0,15)))}
+$('sbtn').onclick=function(){$('side').classList.toggle('hide');renderRecent();renderMine()};
+$('sx').onclick=function(){$('side').classList.add('hide')};
+ready.then(function(){if(S.db&&S.id&&S.db.byHost)S.db.byHost(S.id,function(l){S.mine=l;renderMine()},function(e){$('mine').textContent='Không tải được danh sách ('+(e.code||e.message)+')'})});
+function renderHist(){
+  var box=$('hist');box.textContent='';var ids=Object.keys(S.res);
+  if(!ids.length){box.textContent='Chưa có lịch sử.';return}
+  ids.sort(function(a,b){return String(S.res[a].name).localeCompare(String(S.res[b].name))});
+  ids.forEach(function(id){
+    var o=S.res[id],h=(o.hist&&o.hist.length)?o.hist:[{p:o.total?Math.round(o.score/o.total*100):0,s:o.score,n:o.total}];
+    var ps=h.map(function(x){return x.p}),avg=Math.round(ps.reduce(function(a,b){return a+b},0)/ps.length),best=Math.max.apply(null,ps);
+    var row=el('div','hrow'),hd=el('div','ph2');
+    hd.appendChild(el('span','',(o.av||'🙂')+' '+o.name+(id===S.id?' (bạn)':'')));
+    hd.appendChild(el('span','sub','TB '+avg+'% · Tốt nhất '+best+'% · '+h.length+' lần'));row.appendChild(hd);
+    var ch=el('div','chart');
+    h.forEach(function(x,i){var c=el('div','col'),b=el('div','barv'),f=el('i');f.style.height=x.p+'%';b.appendChild(f);
+      c.appendChild(el('div','val',x.p+'%'));c.appendChild(b);c.appendChild(el('div','lbl','L'+(i+1)));
+      c.title='Lần '+(i+1)+': '+x.s+'/'+x.n+' câu'+(x.t?' · '+fmtDate(x.t):'');ch.appendChild(c)});
+    row.appendChild(ch);box.appendChild(row)})}
 function leave(){endPlay();if(S.unR)S.unR();if(S.unS)S.unS();if(S.unM)S.unM();S.unR=S.unS=S.unM=null;S.code=null;S.room=null;S.ver=null;S.res={}}
 async function route(){
   var m=/^#r-([A-Z0-9]{5})$/.exec(location.hash);leave();
@@ -307,7 +361,7 @@ window.addEventListener('hashchange',route);
 function onRoom(snap){
   if(!snap.exists){$('rtitle').textContent='Phòng không tồn tại';return}
   var r=snap.data();S.room=r;renderProg();
-  $('rtitle').textContent=(r.mode==='homework'?'📚 ':'')+r.title;$('rinfo').textContent='Chủ phòng: '+r.hostName;
+  $('rtitle').textContent=(r.mode==='homework'?'📚 ':'')+r.title;remember(S.code,r.title);$('rinfo').textContent='Chủ phòng: '+r.hostName;
   var host=r.hostId===S.id,hw=r.mode==='homework';$('hostbox').classList.toggle('hide',!host);$('ed').classList.toggle('hide',!(host&&r.quiz));
   $('stt').classList.toggle('hide',!(host&&r.quiz&&r.status!=='started'&&!hw));$('stp').classList.toggle('hide',!(host&&r.status==='started'&&!hw));$('sts').textContent=host&&r.quiz?(hw?'Bài tập về nhà: mọi người làm bất cứ lúc nào':r.status==='started'?'Đang diễn ra: mọi người đang làm bài':'Đang ở phòng chờ'):'';
   var play=r.quiz&&(host||hw||r.status==='started');if(!play){$('wait').classList.toggle('hide',host);$('wmsg').textContent=r.quiz?'Đang chờ chủ phòng bấm Bắt đầu...':(hw?'Bài tập chưa sẵn sàng, hãy quay lại sau.':'Chủ phòng chưa tải đề lên.');$('quiz').classList.add('hide');$('room').classList.remove('solo');endPlay();S.ver=null;return}
@@ -315,7 +369,7 @@ function onRoom(snap){
   var key=r.quizVer+':'+(r.startedAt||0);if(S.ver!==key){S.ver=key;startPlay()}
 }
 function onRes(snap){
-  S.res={};snap.docs.forEach(function(d){S.res[d.id]=d.data()});
+  S.res={};snap.docs.forEach(function(d){S.res[d.id]=d.data()});renderHist();
   var arr=Object.keys(S.res).map(function(k){var o=S.res[k];o._id=k;return o});
   $('rinfo').textContent='Chủ phòng: '+(S.room?S.room.hostName:'')+' · '+arr.length+' người đã làm';
   var b=$('board');b.textContent='';
@@ -440,8 +494,8 @@ async function finish(){
   var q=S.q,f=$('final');f.classList.remove('hide');$('room').classList.remove('solo');
   $('fs').textContent=q.score+' / '+q.total;
   $('fd').textContent='Phần 1: '+q.s1+'/'+q.n1+' · Phần 2: '+q.s2+'/'+q.n2;
-  var prev=S.res[S.id]||{};
-  try{await S.db.doc('rooms/'+S.code+'/results/'+S.id).set({name:S.name,score:q.score,total:q.total,p1:q.s1,p1t:q.n1,p2:q.s2,p2t:q.n2,best:Math.max(prev.total===q.total?prev.best||0:0,q.score),attempts:(prev.attempts||0)+1,finishedAt:Date.now()});
+  var prev=S.res[S.id]||{},pct=q.total?Math.round(q.score/q.total*100):0,hist=(prev.hist||[]).concat([{p:pct,s:q.score,n:q.total,t:Date.now()}]).slice(-50);
+  try{await S.db.doc('rooms/'+S.code+'/results/'+S.id).set({hist:hist,av:S.av||'🙂',name:S.name,score:q.score,total:q.total,p1:q.s1,p1t:q.n1,p2:q.s2,p2t:q.n2,best:Math.max(prev.total===q.total?prev.best||0:0,q.score),attempts:(prev.attempts||0)+1,finishedAt:Date.now()});
     $('fd').textContent+=' · Đã lưu kết quả vào phòng'}catch(e){$('fd').textContent+=' · Không lưu được kết quả: '+(e.message||e.code)}
   f.scrollIntoView({behavior:'smooth',block:'center'});
 }
