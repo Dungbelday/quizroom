@@ -139,8 +139,9 @@ body{background:linear-gradient(160deg,#7c3aed 0%,#5b21b6 55%,#3b0f8c 100%) fixe
   <div class="card ph"><h2>🏆 Kết quả mọi người</h2><div id="board" class="sub">Chưa có ai làm bài.</div></div>
 
   <div class="card hide" id="hostbox"><h2>📤 Tải đề lên (chủ phòng)</h2>
-    <div class="row" style="margin:0 0 6px"><input type="password" id="akey" placeholder="Khóa API Anthropic (sk-ant-...)" autocomplete="off" style="margin:0;flex:1;min-width:200px"><button class="g" id="aks">Lưu khóa</button></div>
-    <div class="sub" style="margin-bottom:10px">Khóa chỉ lưu trong trình duyệt của bạn (chủ phòng), dùng để AI đọc đề. Người tham gia không cần khóa.</div>
+    <div class="row" style="margin:0 0 6px"><input type="password" id="akey" placeholder="Khóa API Gemini (bắt đầu bằng AIza...)" autocomplete="off" style="margin:0;flex:1;min-width:200px"><button class="g" id="aks">Lưu khóa</button></div>
+    <div class="row" style="margin:0 0 6px"><input type="text" id="amodel" placeholder="Tên model (không bắt buộc, để trống = tự chọn)" autocomplete="off" style="margin:0;flex:1;min-width:200px"></div>
+    <div class="sub" style="margin-bottom:10px">Khóa lấy miễn phí ở aistudio.google.com. Khóa chỉ lưu trong trình duyệt của bạn (chủ phòng). Người tham gia không cần khóa. Với gói miễn phí, Google có thể dùng nội dung gửi lên để cải thiện sản phẩm, nên đừng tải tài liệu riêng tư.</div>
     <div id="drop" tabindex="0">Bấm để chọn, kéo thả hoặc dán ảnh / PDF / tệp .txt .md .csv .json<br><small>AI chỉ trích nguyên văn câu hỏi có sẵn, không tự thêm hay sửa.</small></div>
     <input id="file" type="file" accept="image/*,application/pdf,.pdf,.txt,.md,.csv,.json,text/plain" multiple hidden>
     <div id="prev"></div>
@@ -185,15 +186,26 @@ function makeDb(fs){return{
   collection:function(p){return{onSnapshot:function(cb,eb){return onSnapshot(collection(fs,p),function(q){cb({docs:q.docs.map(function(d){return{id:d.id,data:function(){return d.data()}}})})},eb)}}}}}
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function b64(b){return new Promise(function(r){var f=new FileReader();f.onload=function(){r(String(f.result).split(',')[1])};f.readAsDataURL(b)})}
+var MODELS=['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite'];
 var SAMPLE={limits:async function(){return{images:true}},json:async function(prompt,o){
-  var key=lsGet('qz_key');if(!key)throw new Error('Chưa nhập khóa API Anthropic (ô "Khóa API" phía trên).');
-  var content=[],im=(o&&o.images)||[];
-  for(var i=0;i<im.length;i++)content.push({type:'image',source:{type:'base64',media_type:im[i].type||'image/jpeg',data:await b64(im[i])}});
-  content.push({type:'text',text:prompt});
-  var r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:16000,messages:[{role:'user',content:content}]})});
-  var j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||('HTTP '+r.status));
-  var t=j.content.map(function(c){return c.text||''}).join('').replace(/```json|```/g,'').trim();
-  return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}};
+  var key=lsGet('qz_key');if(!key)throw new Error('Chưa nhập khóa API Gemini (ô "Khóa API" phía trên).');
+  var parts=[],im=(o&&o.images)||[];
+  for(var i=0;i<im.length;i++)parts.push({inline_data:{mime_type:im[i].type||'image/jpeg',data:await b64(im[i])}});
+  parts.push({text:prompt});
+  var body=JSON.stringify({contents:[{role:'user',parts:parts}],generationConfig:{responseMimeType:'application/json',temperature:0,maxOutputTokens:16000}});
+  var custom=(lsGet('qz_model')||'').trim(),list=custom?[custom]:MODELS,lastErr='';
+  for(var k=0;k<list.length;k++){
+    var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+list[k]+':generateContent',{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},body:body});
+    var j=await r.json().catch(function(){return{}});
+    if(r.ok){
+      var c=j.candidates&&j.candidates[0],t=((c&&c.content&&c.content.parts)||[]).map(function(p){return p.text||''}).join('').replace(/```json|```/g,'').trim();
+      if(!t)throw new Error('Gemini không trả kết quả (có thể nội dung bị chặn hoặc ảnh quá mờ).');
+      return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}
+    lastErr=(j.error&&j.error.message)||('HTTP '+r.status);
+    if(r.status===429)throw new Error('Gemini báo hết lượt miễn phí tạm thời (quá nhiều yêu cầu). Đợi vài phút rồi thử lại. '+lastErr);
+    if(r.status===400&&/API key/i.test(lastErr))throw new Error('Khóa Gemini không hợp lệ. '+lastErr);
+    if(r.status!==404&&r.status!==403)throw new Error(lastErr)}
+  throw new Error('Không dùng được model nào ('+list.join(', ')+'). Hãy nhập tên model hiện có ở ô "Tên model". '+lastErr)}};
 (function(){
 var $=function(i){return document.getElementById(i)};
 var S={id:null,name:'',db:null,sample:null,code:null,room:null,res:{},unR:null,unS:null,ver:null,q:null,files:[]};
@@ -509,8 +521,8 @@ function buildEditor(z){
 
 route();
 })();
-(function(){var ak=document.getElementById('akey'),b=document.getElementById('aks');ak.value=lsGet('qz_key')||'';
-b.onclick=function(){try{localStorage.setItem('qz_key',ak.value.trim());b.textContent='Đã lưu ✓'}catch(e){b.textContent='Không lưu được'}setTimeout(function(){b.textContent='Lưu khóa'},1500)}})();
+(function(){var ak=document.getElementById('akey'),b=document.getElementById('aks');ak.value=lsGet('qz_key')||'';var am=document.getElementById('amodel');am.value=lsGet('qz_model')||'';
+b.onclick=function(){try{localStorage.setItem('qz_key',ak.value.trim());localStorage.setItem('qz_model',am.value.trim());b.textContent='Đã lưu ✓'}catch(e){b.textContent='Không lưu được'}setTimeout(function(){b.textContent='Lưu khóa'},1500)}})();
 </script>
 </body>
 </html>
