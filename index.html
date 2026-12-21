@@ -74,6 +74,7 @@ textarea{width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--l
 .eh{display:flex;justify-content:space-between;align-items:center;font-weight:600;margin-bottom:6px}
 .xs{padding:4px 9px;font-size:.85rem}
 #room.solo .ph{display:none}
+#rmode{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font:inherit;margin-bottom:10px}
 .prow{padding:9px 0;border-bottom:1px solid var(--line)}
 .ph2{display:flex;justify-content:space-between;gap:8px;font-weight:600;margin-bottom:5px}
 .pbar{height:10px;border-radius:8px;background:var(--line);overflow:hidden}
@@ -129,9 +130,10 @@ body{background:linear-gradient(160deg,#7c3aed 0%,#5b21b6 55%,#3b0f8c 100%) fixe
   <div class="hero"><h1>📝 QuizRoom</h1><p>Luyện trắc nghiệm cùng nhau: tạo phòng, mời bạn bè, xem kết quả của từng người.</p></div>
   <div class="card ncard"><input type="text" id="nm" placeholder="Tên của bạn" maxlength="30"><div id="avs"></div></div>
   <div class="grid">
-    <div class="card ccard"><h2>➕ Tạo phòng mới</h2>
+    <div class="card ccard"><h2>➕ Tạo mới</h2>
       <input type="text" id="rt" placeholder="Tên phòng (vd: Ôn tập Sinh 12)" maxlength="60">
-      <button class="p w" id="mk">Tạo phòng</button></div>
+      <select id="rmode" aria-label="Loại"><option value="live">🎮 Phòng trực tiếp (chủ phòng bấm Bắt đầu)</option><option value="homework">📚 Bài tập về nhà (làm bất cứ lúc nào)</option></select>
+      <button class="p w" id="mk">Tạo</button></div>
     <div class="card jcard"><h2>Nhập mã tham gia</h2>
       <input type="text" id="jcode" placeholder="MÃ PHÒNG" maxlength="5">
       <button class="p w" id="jn">Vào</button></div>
@@ -248,7 +250,7 @@ $('mk').onclick=async function(){
     var code,tries=0;
     do{code='';for(var i=0;i<5;i++)code+='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)];
       var ex=await S.db.doc('rooms/'+code).get();tries++}while(ex.exists&&tries<5);
-    await S.db.doc('rooms/'+code).set({code:code,title:$('rt').value.trim()||'Phòng của '+n,hostId:S.id,hostName:n,createdAt:Date.now(),quiz:null,quizVer:0});
+    await S.db.doc('rooms/'+code).set({code:code,title:$('rt').value.trim()||($('rmode').value==='homework'?'Bài tập của ':'Phòng của ')+n,mode:$('rmode').value,hostId:S.id,hostName:n,createdAt:Date.now(),quiz:null,quizVer:0});
     location.hash='r-'+code;
   }catch(e){msg('hm','Không tạo được phòng: '+(e.message||e.code),true)}
 };
@@ -297,7 +299,7 @@ async function route(){
   $('quiz').classList.add('hide');$('wait').classList.add('hide');$('hostbox').classList.add('hide');
   S.unR=S.db.doc('rooms/'+S.code).onSnapshot(onRoom,function(e){$('rinfo').textContent='Lỗi: '+(e.message||e.code)});
   S.unS=S.db.collection('rooms/'+S.code+'/results').onSnapshot(onRes,function(){});
-  S.db.doc('rooms/'+S.code+'/members/'+S.id).set({name:S.name,av:S.av||'🙂',joinedAt:Date.now()}).catch(function(){});
+  (function(mp){S.db.doc(mp).get().then(function(d){return d.exists?S.db.doc(mp).update({name:S.name,av:S.av||'🙂'}):S.db.doc(mp).set({name:S.name,av:S.av||'🙂',joinedAt:Date.now()})}).catch(function(){})})('rooms/'+S.code+'/members/'+S.id);
   S.unM=S.db.collection('rooms/'+S.code+'/members').onSnapshot(onMem,function(){});
 }
 window.addEventListener('hashchange',route);
@@ -305,10 +307,10 @@ window.addEventListener('hashchange',route);
 function onRoom(snap){
   if(!snap.exists){$('rtitle').textContent='Phòng không tồn tại';return}
   var r=snap.data();S.room=r;renderProg();
-  $('rtitle').textContent=r.title;$('rinfo').textContent='Chủ phòng: '+r.hostName;
-  var host=r.hostId===S.id;$('hostbox').classList.toggle('hide',!host);$('ed').classList.toggle('hide',!(host&&r.quiz));
-  $('stt').classList.toggle('hide',!(host&&r.quiz&&r.status!=='started'));$('stp').classList.toggle('hide',!(host&&r.status==='started'));$('sts').textContent=host&&r.quiz?(r.status==='started'?'Đang diễn ra: mọi người đang làm bài':'Đang ở phòng chờ'):'';
-  var play=r.quiz&&(host||r.status==='started');if(!play){$('wait').classList.toggle('hide',host);$('wmsg').textContent=r.quiz?'Đang chờ chủ phòng bấm Bắt đầu...':'Chủ phòng chưa tải đề lên.';$('quiz').classList.add('hide');$('room').classList.remove('solo');endPlay();S.ver=null;return}
+  $('rtitle').textContent=(r.mode==='homework'?'📚 ':'')+r.title;$('rinfo').textContent='Chủ phòng: '+r.hostName;
+  var host=r.hostId===S.id,hw=r.mode==='homework';$('hostbox').classList.toggle('hide',!host);$('ed').classList.toggle('hide',!(host&&r.quiz));
+  $('stt').classList.toggle('hide',!(host&&r.quiz&&r.status!=='started'&&!hw));$('stp').classList.toggle('hide',!(host&&r.status==='started'&&!hw));$('sts').textContent=host&&r.quiz?(hw?'Bài tập về nhà: mọi người làm bất cứ lúc nào':r.status==='started'?'Đang diễn ra: mọi người đang làm bài':'Đang ở phòng chờ'):'';
+  var play=r.quiz&&(host||hw||r.status==='started');if(!play){$('wait').classList.toggle('hide',host);$('wmsg').textContent=r.quiz?'Đang chờ chủ phòng bấm Bắt đầu...':(hw?'Bài tập chưa sẵn sàng, hãy quay lại sau.':'Chủ phòng chưa tải đề lên.');$('quiz').classList.add('hide');$('room').classList.remove('solo');endPlay();S.ver=null;return}
   $('wait').classList.add('hide');
   var key=r.quizVer+':'+(r.startedAt||0);if(S.ver!==key){S.ver=key;startPlay()}
 }
