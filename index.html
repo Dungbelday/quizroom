@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>QuizRoom – Luyện trắc nghiệm theo phòng</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f5fb;--card:#fff;--tx:#1b2030;--mut:#667089;--line:#dde1ee;--pri:#5b4cf0;--pri2:#8b5cf6;--ok:#16a34a;--okb:#dcfce7;--no:#dc2626;--nob:#fee2e2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12141d;--card:#1c1f2e;--tx:#e8eaf4;--mut:#9aa1bb;--line:#2c3150;--pri:#8b83ff;--pri2:#a78bfa;--okb:#12351f;--nob:#3b1a1a}}
+:root[data-theme="dark"]{--bg:#12141d;--card:#1c1f2e;--tx:#e8eaf4;--mut:#9aa1bb;--line:#2c3150;--pri:#8b83ff;--pri2:#a78bfa;--okb:#12351f;--nob:#3b1a1a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:780px;margin:0 auto;padding:16px 16px 70px}
+.hero{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;border-radius:20px;padding:34px 22px;text-align:center;margin-bottom:18px}
+.hero h1{margin:0 0 6px;font-size:2rem}
+.hero p{margin:0;opacity:.92}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:620px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:1.15rem}
+input[type=text],input[type=password]{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font:inherit;margin-bottom:10px}
+input[type=number]{width:64px;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--tx)}
+#jcode{text-transform:uppercase;letter-spacing:.2em;text-align:center;font-weight:700}
+button{font:inherit}
+.p{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;border:0;border-radius:10px;padding:11px 18px;cursor:pointer;width:auto}
+.p.w{width:100%}
+.p:disabled{opacity:.5;cursor:default}
+.g{background:none;border:1px solid var(--line);color:var(--tx);border-radius:10px;padding:8px 14px;cursor:pointer}
+.msg{color:var(--mut);min-height:1.3em;margin-top:6px;font-size:.92rem}
+.msg.err{color:var(--no)}
+.rh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.code{font-size:1.6rem;font-weight:800;letter-spacing:.25em;color:var(--pri)}
+.rh h2{margin:0}
+.sub{color:var(--mut);font-size:.9rem}
+table{width:100%;border-collapse:collapse;font-size:.95rem}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600;font-size:.82rem}
+td.n{text-align:center}
+#drop{border:2px dashed var(--line);border-radius:14px;padding:26px 12px;text-align:center;cursor:pointer;color:var(--mut)}
+#drop.on{border-color:var(--pri);color:var(--pri)}
+#prev{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{position:relative;border:1px solid var(--line);border-radius:10px;padding:4px;font-size:.8rem;max-width:140px;overflow:hidden}
+.chip img{display:block;max-width:130px;max-height:90px;border-radius:6px}
+.chip button{position:absolute;top:2px;right:2px;border:0;background:#000a;color:#fff;border-radius:50%;width:20px;height:20px;cursor:pointer;line-height:1}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.tabs{display:flex;gap:8px;margin:10px 0 12px;flex-wrap:wrap}
+.tab{flex:1;min-width:140px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--tx);cursor:pointer}
+.tab.a{background:var(--pri);color:#fff;border-color:var(--pri)}
+.q{font-weight:600;margin-bottom:10px;white-space:pre-wrap}
+.opt{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--tx);border-radius:10px;padding:10px 12px;margin:6px 0;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--pri)}
+.opt.ok{background:var(--okb);border-color:var(--ok)}
+.opt.no{background:var(--nob);border-color:var(--no)}
+.opt.sel{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri)}
+.opt.miss{border-style:dashed}
+.opt b{min-width:1.4em}
+.tag{margin-left:auto;font-size:.8rem;white-space:nowrap}
+.ok .tag{color:var(--ok)}.no .tag{color:var(--no)}
+.hint{font-size:.85rem;color:var(--mut);margin:-4px 0 8px}
+.res{margin-top:8px;font-weight:600}
+.legend{display:flex;gap:14px;font-size:.85rem;color:var(--mut);flex-wrap:wrap;margin:0 0 10px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.score{position:sticky;top:env(safe-area-inset-top,0px);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 14px;margin-bottom:10px;display:flex;justify-content:space-between;z-index:5}
+.final{text-align:center;border:2px solid var(--pri)}
+.final .big{font-size:2.2rem;font-weight:800;color:var(--pri)}
+.hide{display:none}
+.warn{background:var(--nob);border:1px solid var(--no);border-radius:10px;padding:8px 12px;font-size:.9rem;margin-bottom:12px}
+.note{background:var(--okb);border-radius:10px;padding:8px 12px;font-size:.88rem;margin-bottom:10px}
+textarea{width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font:inherit;resize:vertical}
+.er{display:flex;gap:8px;align-items:flex-start;margin:6px 0}
+.er input{margin-top:12px;transform:scale(1.25)}
+.eq{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.eh{display:flex;justify-content:space-between;align-items:center;font-weight:600;margin-bottom:6px}
+.xs{padding:4px 9px;font-size:.85rem}
+#room.solo .ph{display:none}
+:root:root:root{--bg:#f5f3ff;--card:#fff;--tx:#1b2030;--mut:#667089;--line:#e4e1f5;--pri:#6d28d9;--pri2:#8b5cf6;--okb:#dcfce7;--nob:#fee2e2}
+body{background:linear-gradient(160deg,#7c3aed 0%,#5b21b6 55%,#3b0f8c 100%) fixed;color:#fff;min-height:100vh}
+.card,.score,.note,.warn{color:var(--tx)}
+.hero{background:none;padding:14px 0 18px}.hero h1{font-size:2.4rem}
+#hm.msg{color:#fff}#hm.msg.err{color:#ffd6d6}
+#home{display:flex;flex-direction:column;max-width:460px;margin:0 auto}
+#home .grid{display:contents}
+.jcard{order:1}.ncard{order:2}.ccard{order:3}#hm{order:4}
+.jcard h2{text-align:center;font-size:1.3rem}
+#jcode{font-size:1.8rem;padding:14px}
+#jn{font-size:1.1rem;font-weight:700}
+#avs{display:flex;flex-wrap:wrap;gap:6px}
+.av{font-size:1.5rem;border:2px solid transparent;border-radius:12px;background:var(--bg);cursor:pointer;padding:2px 6px}
+.av.on{border-color:var(--pri);background:#fff}
+.pills{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.pill{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:600;color:var(--tx);animation:fl 3s ease-in-out infinite}
+.pill i{font-style:normal;font-size:1.3rem;margin-right:6px}
+@keyframes fl{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+#wait h2{font-size:1.5rem}
+#quiz .tabs,#quiz .legend,#p1,#p2{display:none!important}
+.ptop{display:flex;justify-content:space-between;gap:8px;margin-bottom:8px}
+.pchip{background:rgba(255,255,255,.2);color:#fff;border-radius:999px;padding:4px 14px;font-weight:600;font-size:.9rem}
+.bar{height:8px;border-radius:8px;background:rgba(255,255,255,.25);overflow:hidden}
+.bar i{display:block;height:100%;background:#fde047;border-radius:8px}
+.qcard{background:var(--card);color:var(--tx);border-radius:18px;padding:22px;font-size:1.2rem;font-weight:700;text-align:center;margin:14px 0;min-height:90px;display:flex;align-items:center;justify-content:center;white-space:pre-wrap}
+.phint{color:#fff;text-align:center;margin-bottom:8px;opacity:.92}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tiles.one{grid-template-columns:1fr}
+@media(max-width:560px){.tiles{grid-template-columns:1fr}}
+.tile{border:0;border-radius:14px;color:#fff;padding:16px 14px;min-height:76px;display:flex;align-items:center;gap:10px;text-align:left;font-weight:600;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.22)}
+.tile:disabled{cursor:default}
+.tile .sh{font-size:1.3rem;opacity:.9}.tile .tx{flex:1;white-space:pre-wrap}
+.tile .tg{font-size:.85rem;white-space:nowrap;background:rgba(0,0,0,.22);padding:2px 8px;border-radius:8px}
+.tile.sel{outline:4px solid #fff;transform:translateY(2px)}
+.tile.ok{background:#16a34a!important}.tile.no{background:#dc2626!important}.tile.dim{opacity:.45}
+#play .p.w{margin-top:12px;background:#fff;color:var(--pri);font-weight:700;font-size:1.05rem}
+</style>
+</head>
+<body>
+<main>
+
+<section id="home">
+  <div class="hero"><h1>📝 QuizRoom</h1><p>Luyện trắc nghiệm cùng nhau: tạo phòng, mời bạn bè, xem kết quả của từng người.</p></div>
+  <div class="card ncard"><input type="text" id="nm" placeholder="Tên của bạn" maxlength="30"><div id="avs"></div></div>
+  <div class="grid">
+    <div class="card ccard"><h2>➕ Tạo phòng mới</h2>
+      <input type="text" id="rt" placeholder="Tên phòng (vd: Ôn tập Sinh 12)" maxlength="60">
+      <button class="p w" id="mk">Tạo phòng</button></div>
+    <div class="card jcard"><h2>Nhập mã tham gia</h2>
+      <input type="text" id="jcode" placeholder="MÃ PHÒNG" maxlength="5">
+      <button class="p w" id="jn">Vào</button></div>
+  </div>
+  <div class="msg" id="hm"></div>
+</section>
+
+<section id="room" class="hide">
+  <div class="card ph"><div class="rh">
+    <div><h2 id="rtitle"></h2><div class="sub" id="rinfo"></div></div>
+    <div style="text-align:right"><div class="code" id="rcode"></div><button class="g" id="cp">Sao chép link</button></div>
+  </div>
+  <div class="row"><button class="g" id="back">← Về trang chủ</button></div></div>
+
+  <div class="card ph"><h2>🏆 Kết quả mọi người</h2><div id="board" class="sub">Chưa có ai làm bài.</div></div>
+
+  <div class="card hide" id="hostbox"><h2>📤 Tải đề lên (chủ phòng)</h2>
+    <div class="row" style="margin:0 0 6px"><input type="password" id="akey" placeholder="Khóa API Anthropic (sk-ant-...)" autocomplete="off" style="margin:0;flex:1;min-width:200px"><button class="g" id="aks">Lưu khóa</button></div>
+    <div class="sub" style="margin-bottom:10px">Khóa chỉ lưu trong trình duyệt của bạn (chủ phòng), dùng để AI đọc đề. Người tham gia không cần khóa.</div>
+    <div id="drop" tabindex="0">Bấm để chọn, kéo thả hoặc dán ảnh / PDF / tệp .txt .md .csv .json<br><small>AI chỉ trích nguyên văn câu hỏi có sẵn, không tự thêm hay sửa.</small></div>
+    <input id="file" type="file" accept="image/*,application/pdf,.pdf,.txt,.md,.csv,.json,text/plain" multiple hidden>
+    <div id="prev"></div>
+    <div class="row"><button class="p" id="go" disabled>Trích câu hỏi</button><button class="g hide" id="ed">✏️ Sửa câu hỏi & đáp án</button></div>
+    <div class="row"><button class="p hide" id="stt">▶ Bắt đầu cho mọi người</button><button class="g hide" id="stp">⏸ Về phòng chờ</button><span class="sub" id="sts"></span></div>
+    <div class="sub" id="mem" style="margin-top:8px"></div>
+    <div class="msg" id="st"></div></div>
+
+  <div class="card hide" id="editor"></div>
+
+  <div id="wait" class="card hide" style="text-align:center"><h2>⏳ Phòng chờ</h2><div id="wmsg" class="sub"></div><div id="wmem" class="sub" style="margin-top:10px"></div></div>
+
+  <div id="quiz" class="hide">
+    <div class="note">⏳ Không giới hạn thời gian. Làm xong mỗi câu sẽ hiện đáp án đúng (xanh lá) và đáp án sai (đỏ).</div>
+    <div class="note hide" id="aiwarn"></div>
+    <div class="score"><span id="sc">Điểm: 0</span><span id="pg"></span></div>
+    <div class="legend"><span><i class="dot" style="background:var(--ok)"></i>Đáp án đúng</span><span><i class="dot" style="background:var(--no)"></i>Bạn chọn sai</span></div>
+    <div class="tabs">
+      <button class="tab a" data-t="1">Phần 1 · Chọn một đáp án</button>
+      <button class="tab" data-t="2">Phần 2 · Đúng sai (chọn nhiều)</button>
+    </div>
+    <div id="p1"></div><div id="p2" class="hide"></div>
+    <div id="play"></div>
+    <div class="card final hide" id="final"><div>Kết quả lần này</div><div class="big" id="fs"></div><div class="sub" id="fd"></div>
+      <div class="row" style="justify-content:center"><button class="p" id="redo">🔁 Làm lại cả bài</button></div></div>
+  </div>
+</section>
+</main>
+
+<script type="module">
+import {firebaseConfig} from './firebase-config.js';
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {getAuth,signInAnonymously} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {getFirestore,doc,collection,getDoc,setDoc,updateDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+function wrap(s){return{exists:s.exists(),data:function(){return s.data()},id:s.id}}
+function makeDb(fs){return{
+  doc:function(p){return{
+    get:async function(){return wrap(await getDoc(doc(fs,p)))},
+    set:function(d){return setDoc(doc(fs,p),d)},
+    update:function(d){return updateDoc(doc(fs,p),d)},
+    onSnapshot:function(cb,eb){return onSnapshot(doc(fs,p),function(x){cb(wrap(x))},eb)}}},
+  collection:function(p){return{onSnapshot:function(cb,eb){return onSnapshot(collection(fs,p),function(q){cb({docs:q.docs.map(function(d){return{id:d.id,data:function(){return d.data()}}})})},eb)}}}}}
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function b64(b){return new Promise(function(r){var f=new FileReader();f.onload=function(){r(String(f.result).split(',')[1])};f.readAsDataURL(b)})}
+var SAMPLE={limits:async function(){return{images:true}},json:async function(prompt,o){
+  var key=lsGet('qz_key');if(!key)throw new Error('Chưa nhập khóa API Anthropic (ô "Khóa API" phía trên).');
+  var content=[],im=(o&&o.images)||[];
+  for(var i=0;i<im.length;i++)content.push({type:'image',source:{type:'base64',media_type:im[i].type||'image/jpeg',data:await b64(im[i])}});
+  content.push({type:'text',text:prompt});
+  var r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:16000,messages:[{role:'user',content:content}]})});
+  var j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||('HTTP '+r.status));
+  var t=j.content.map(function(c){return c.text||''}).join('').replace(/```json|```/g,'').trim();
+  return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}};
+(function(){
+var $=function(i){return document.getElementById(i)};
+var S={id:null,name:'',db:null,sample:null,code:null,room:null,res:{},unR:null,unS:null,ver:null,q:null,files:[]};
+var L='ABCDEFGH';
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function msg(id,t,err){var m=$(id);m.textContent=t;m.className='msg'+(err?' err':'')}
+function cls(s){return String(s).replace(/[^\w-]/g,'_')}
+function shuf(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+
+var ready=(async function(){
+  try{var app=initializeApp(firebaseConfig),cr=await signInAnonymously(getAuth(app));S.id=cr.user.uid;S.db=makeDb(getFirestore(app))}catch(e){console.error(e)}
+  S.sample=SAMPLE;
+  if(!S.id){S.id=ls('qz_uid')||('g'+Math.random().toString(36).slice(2,10));ls('qz_uid',S.id)}
+  S.id=cls(S.id);
+})();
+
+S.name=ls('qz_name')||'';$('nm').value=S.name;
+var AVS=['🦊','🐼','🐯','🐸','🐙','🦄','🐧','🐶','🐱','🦁','🐵','🐨'];S.av=ls('qz_av')||AVS[Math.floor(Math.random()*AVS.length)];
+AVS.forEach(function(a){var b=el('button','av',a);b.type='button';b.setAttribute('aria-label','Chọn avatar '+a);if(a===S.av)b.classList.add('on');b.onclick=function(){S.av=a;ls('qz_av',a);Array.prototype.forEach.call($('avs').children,function(x){x.classList.toggle('on',x===b)})};$('avs').appendChild(b)});
+function getName(){var n=$('nm').value.trim();if(!n){msg('hm','Hãy nhập tên của bạn trước.',true);$('nm').focus();return null}S.name=n;ls('qz_name',n);return n}
+
+$('mk').onclick=async function(){
+  var n=getName();if(!n)return;msg('hm','Đang tạo phòng...');await ready;
+  if(!S.db){msg('hm','Chưa kết nối được Firebase. Kiểm tra file firebase-config.js, bật Anonymous Auth và Firestore.',true);return}
+  try{
+    var code,tries=0;
+    do{code='';for(var i=0;i<5;i++)code+='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)];
+      var ex=await S.db.doc('rooms/'+code).get();tries++}while(ex.exists&&tries<5);
+    await S.db.doc('rooms/'+code).set({code:code,title:$('rt').value.trim()||'Phòng của '+n,hostId:S.id,hostName:n,createdAt:Date.now(),quiz:null,quizVer:0});
+    location.hash='r-'+code;
+  }catch(e){msg('hm','Không tạo được phòng: '+(e.message||e.code),true)}
+};
+$('jn').onclick=async function(){
+  var n=getName();if(!n)return;var c=$('jcode').value.trim().toUpperCase();
+  if(c.length!==5){msg('hm','Mã phòng gồm 5 ký tự.',true);return}
+  await ready;if(!S.db){msg('hm','Chưa kết nối được Firebase. Kiểm tra file firebase-config.js, bật Anonymous Auth và Firestore.',true);return}
+  try{var d=await S.db.doc('rooms/'+c).get();
+    if(!d.exists){msg('hm','Không tìm thấy phòng "'+c+'".',true);return}
+    location.hash='r-'+c}catch(e){msg('hm','Lỗi: '+(e.message||e.code),true)}
+};
+$('back').onclick=function(){location.hash=''};
+$('stt').onclick=function(){S.db.doc('rooms/'+S.code).update({status:'started',startedAt:Date.now()}).catch(function(e){msg('st','Lỗi: '+(e.message||e.code),true)})};
+$('stp').onclick=function(){S.db.doc('rooms/'+S.code).update({status:'waiting'}).catch(function(e){msg('st','Lỗi: '+(e.message||e.code),true)})};
+function pills(box,arr){box.textContent='';var h=el('div','sub',arr.length+' người trong phòng');h.style.marginBottom='8px';box.appendChild(h);var w=el('div','pills');arr.forEach(function(m,i){var p=el('span','pill');p.style.animationDelay=(i%5)*0.4+'s';p.appendChild(el('i','',m.av||'🙂'));p.appendChild(document.createTextNode(m.name+(m.id===S.id?' (bạn)':'')));w.appendChild(p)});box.appendChild(w)}
+function onMem(snap){var a=snap.docs.map(function(d){var x=d.data();return{id:d.id,name:x.name||'?',av:x.av}});pills($('wmem'),a);pills($('mem'),a)}
+$('cp').onclick=function(){try{navigator.clipboard.writeText(location.href);$('cp').textContent='Đã sao chép ✓'}catch(e){$('cp').textContent='Mã: '+S.code}};
+
+function leave(){if(S.unR)S.unR();if(S.unS)S.unS();if(S.unM)S.unM();S.unR=S.unS=S.unM=null;S.code=null;S.room=null;S.ver=null;S.res={}}
+async function route(){
+  var m=/^#r-([A-Z0-9]{5})$/.exec(location.hash);leave();
+  if(!m){$('home').classList.remove('hide');$('room').classList.add('hide');return}
+  if(!S.name){S.name=ls('qz_name')||''}
+  await ready;
+  if(!S.name){$('jcode').value=m[1];location.hash='';msg('hm','Nhập tên của bạn rồi bấm "Vào" để vào phòng '+m[1]+'.',true);return}
+  if(!S.db){return}
+  S.code=m[1];$('home').classList.add('hide');$('room').classList.remove('hide');
+  $('rcode').textContent=S.code;$('cp').textContent='Sao chép link';
+  $('quiz').classList.add('hide');$('wait').classList.add('hide');$('hostbox').classList.add('hide');
+  S.unR=S.db.doc('rooms/'+S.code).onSnapshot(onRoom,function(e){$('rinfo').textContent='Lỗi: '+(e.message||e.code)});
+  S.unS=S.db.collection('rooms/'+S.code+'/results').onSnapshot(onRes,function(){});
+  S.db.doc('rooms/'+S.code+'/members/'+S.id).set({name:S.name,av:S.av||'🙂',joinedAt:Date.now()}).catch(function(){});
+  S.unM=S.db.collection('rooms/'+S.code+'/members').onSnapshot(onMem,function(){});
+}
+window.addEventListener('hashchange',route);
+
+function onRoom(snap){
+  if(!snap.exists){$('rtitle').textContent='Phòng không tồn tại';return}
+  var r=snap.data();S.room=r;
+  $('rtitle').textContent=r.title;$('rinfo').textContent='Chủ phòng: '+r.hostName;
+  var host=r.hostId===S.id;$('hostbox').classList.toggle('hide',!host);$('ed').classList.toggle('hide',!(host&&r.quiz));
+  $('stt').classList.toggle('hide',!(host&&r.quiz&&r.status!=='started'));$('stp').classList.toggle('hide',!(host&&r.status==='started'));$('sts').textContent=host&&r.quiz?(r.status==='started'?'Đang diễn ra: mọi người đang làm bài':'Đang ở phòng chờ'):'';
+  var play=r.quiz&&(host||r.status==='started');if(!play){$('wait').classList.toggle('hide',host);$('wmsg').textContent=r.quiz?'Đang chờ chủ phòng bấm Bắt đầu...':'Chủ phòng chưa tải đề lên.';$('quiz').classList.add('hide');$('room').classList.remove('solo');S.ver=null;return}
+  $('wait').classList.add('hide');
+  var key=r.quizVer+':'+(r.startedAt||0);if(S.ver!==key){S.ver=key;startPlay()}
+}
+function onRes(snap){
+  S.res={};snap.docs.forEach(function(d){S.res[d.id]=d.data()});
+  var arr=Object.keys(S.res).map(function(k){var o=S.res[k];o._id=k;return o});
+  $('rinfo').textContent='Chủ phòng: '+(S.room?S.room.hostName:'')+' · '+arr.length+' người đã làm';
+  var b=$('board');b.textContent='';
+  if(!arr.length){b.textContent='Chưa có ai làm bài.';return}
+  arr.sort(function(a,c){return (c.best/c.total)-(a.best/a.total)||a.finishedAt-c.finishedAt});
+  var t=el('table'),h=el('tr');['#','Tên','Lần gần nhất','Tốt nhất','Số lần','P1','P2'].forEach(function(x){h.appendChild(el('th','',x))});t.appendChild(h);
+  arr.forEach(function(o,i){var tr=el('tr');
+    [i+1,o.name+(o._id===S.id?' (bạn)':''),o.score+'/'+o.total,o.best+'/'+o.total,o.attempts,o.p1+'/'+o.p1t,o.p2+'/'+o.p2t].forEach(function(x,j){tr.appendChild(el('td',j===1?'':'n',x))});
+    t.appendChild(tr)});
+  var w=el('div');w.style.overflowX='auto';w.appendChild(t);b.appendChild(w);
+}
+
+/* ---------- upload & extraction ---------- */
+var drop=$('drop'),inp=$('file'),go=$('go');
+function addFiles(list){Array.prototype.forEach.call(list,function(f){
+  if(f.type.indexOf('image/')===0||isPdf(f)||/\.(txt|md|csv|json)$/i.test(f.name)||f.type==='text/plain')S.files.push(f);
+  else msg('st','Bỏ qua "'+f.name+'": chỉ hỗ trợ ảnh, PDF và tệp văn bản.',true)});renderPrev()}
+function renderPrev(){var p=$('prev');p.textContent='';
+  S.files.forEach(function(f,i){var c=el('div','chip');
+    if(f.type.indexOf('image/')===0){var im=el('img');im.src=URL.createObjectURL(f);im.alt=f.name;c.appendChild(im)}else c.appendChild(document.createTextNode('📄 '+f.name));
+    var b=el('button','','×');b.setAttribute('aria-label','Xóa');b.onclick=function(){S.files.splice(i,1);renderPrev()};c.appendChild(b);p.appendChild(c)});
+  go.disabled=!S.files.length}
+drop.onclick=function(){inp.click()};
+drop.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();inp.click()}};
+inp.onchange=function(){addFiles(inp.files);inp.value=''};
+['dragover','dragenter'].forEach(function(v){drop.addEventListener(v,function(e){e.preventDefault();drop.classList.add('on')})});
+['dragleave','drop'].forEach(function(v){drop.addEventListener(v,function(e){e.preventDefault();drop.classList.remove('on')})});
+drop.addEventListener('drop',function(e){addFiles(e.dataTransfer.files)});
+document.addEventListener('paste',function(e){var fs=e.clipboardData&&e.clipboardData.files;if(fs&&fs.length&&!$('hostbox').classList.contains('hide'))addFiles(fs)});
+function readText(f){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(r.result)};r.onerror=rej;r.readAsText(f)})}
+
+function isPdf(f){return f.type==='application/pdf'||/\.pdf$/i.test(f.name)}
+var pdfP=null,PV='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+function loadPdfJs(){
+  if(pdfP)return pdfP;
+  pdfP=new Promise(function(res,rej){
+    var s=document.createElement('script');s.src=PV+'pdf.min.js';
+    s.onload=function(){var p=window.pdfjsLib;if(!p){pdfP=null;return rej(new Error('Không tải được bộ đọc PDF'))}p.GlobalWorkerOptions.workerSrc=PV+'pdf.worker.min.js';res(p)};
+    s.onerror=function(){pdfP=null;rej(new Error('Không tải được bộ đọc PDF'))};
+    document.head.appendChild(s)});
+  return pdfP}
+async function pdfToImages(f,max){
+  var p=await loadPdfJs(),doc=await p.getDocument({data:await f.arrayBuffer()}).promise,out=[],n=Math.min(doc.numPages,max);
+  for(var i=1;i<=n;i++){
+    var pg=await doc.getPage(i),vp=pg.getViewport({scale:1.6}),cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;
+    await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+    out.push(await new Promise(function(r){cv.toBlob(r,'image/jpeg',0.85)}))}
+  return{blobs:out,pages:doc.numPages}}
+
+go.onclick=async function(){
+  if(!S.sample){msg('st','Chưa có quyền gọi Claude để trích câu hỏi.',true);return}
+  go.disabled=true;msg('st','Claude đang đọc và trích câu hỏi nguyên văn...');
+  try{
+    var imgs=S.files.filter(function(f){return f.type.indexOf('image/')===0}),pdfs=S.files.filter(isPdf),txts=S.files.filter(function(f){return f.type.indexOf('image/')!==0&&!isPdf(f)}),text='',cut=false;
+    for(var i=0;i<txts.length;i++)text+='\n--- '+txts[i].name+' ---\n'+(await readText(txts[i])).slice(0,40000);
+    var lim=await S.sample.limits();
+    if((imgs.length||pdfs.length)&&!(lim&&lim.images)){msg('st','Môi trường hiện tại chưa hỗ trợ gửi ảnh.',true);go.disabled=false;return}
+    for(var k=0;k<pdfs.length;k++){msg('st','Đang xử lý PDF "'+pdfs[k].name+'"...');var pr=await pdfToImages(pdfs[k],20);imgs=imgs.concat(pr.blobs);if(pr.pages>20)cut=true}
+    if(imgs.length>20){imgs=imgs.slice(0,20);cut=true}
+    msg('st','Claude đang đọc và trích câu hỏi nguyên văn...'+(cut?' (chỉ đọc tối đa 20 trang/ảnh đầu)':''));
+    var prompt='Nhiệm vụ: TRÍCH XUẤT câu hỏi trắc nghiệm có sẵn trong ảnh/tệp đính kèm và phân loại. TUYỆT ĐỐI không tự tạo thêm câu hỏi, không diễn đạt lại, không sửa chữ nào của câu hỏi hay đáp án (giữ nguyên văn, kể cả lỗi chính tả, giữ nguyên thứ tự). Trích đủ mọi câu có trong tài liệu, không bỏ sót.\n'+
+    'Phân loại: "part1" = câu chọn MỘT đáp án đúng trong các phương án (A,B,C,D...). "part2" = câu dạng đúng/sai gồm nhiều mệnh đề (a,b,c,d...) mà mỗi mệnh đề đúng hoặc sai; trong đó "correct" là true nếu mệnh đề đúng. Phần "q" của part2 là đoạn dẫn/câu hỏi chung (nguyên văn); "t" là nguyên văn mệnh đề (bỏ nhãn a), b)).\n'+
+    'Đáp án: BẮT BUỘC phải có đáp án cho MỌI câu. Nếu tài liệu có đáp án (đánh dấu, gạch chân, in đậm, bảng đáp án, ghi rõ...) thì dùng đúng và đặt "keySrc":true. Nếu tài liệu KHÔNG cho đáp án, hãy tự giải câu hỏi và chọn đáp án đúng nhất (với câu đúng/sai thì xác định từng mệnh đề đúng hay sai) rồi đặt "keySrc":false. Không được để trống đáp án. Không viết giải thích.\n'+
+    'Chỉ trả JSON thuần, không markdown, đúng dạng: {"part1":[{"q":"...","options":["...","..."],"answer":0,"keySrc":true}],"part2":[{"q":"...","statements":[{"t":"...","correct":true}],"keySrc":true}]}. "options" không kèm nhãn A,B,C,D; "answer" là chỉ số bắt đầu từ 0. Nếu không có câu loại nào thì để mảng rỗng.'+(text?'\n\nNỘI DUNG TỆP:'+text:'');
+    var o={modelTier:'complex'};if(imgs.length)o.images=imgs;
+    var r=await S.sample.json(prompt,o);
+    var p1=(r&&r.part1||[]).filter(function(x){return x&&x.q&&Array.isArray(x.options)&&x.options.length>1}).map(function(x){var ok=Number.isInteger(x.answer)&&x.answer>=0&&x.answer<x.options.length;return{q:String(x.q),options:x.options.map(String),answer:ok?x.answer:0,keySrc:ok&&x.keySrc!==false}});
+    var p2=(r&&r.part2||[]).filter(function(x){return x&&x.q&&Array.isArray(x.statements)&&x.statements.length>1}).map(function(x){return{q:String(x.q),statements:x.statements.map(function(s){return{t:String(s.t),correct:!!s.correct}}),keySrc:x.keySrc!==false}});
+    if(!p1.length&&!p2.length)throw new Error('Không tìm thấy câu hỏi nào trong tài liệu');
+    await S.db.doc('rooms/'+S.code).update({quiz:{part1:p1,part2:p2},quizVer:Date.now(),status:'waiting',source:S.files.map(function(f){return f.name}).join(', ')});
+    msg('st','Đã trích '+p1.length+' câu phần 1 và '+p2.length+' câu phần 2. Mọi người trong phòng có thể làm bài ngay.');
+    S.files=[];renderPrev();
+  }catch(e){msg('st','Lỗi: '+((e&&e.message)||'không trích được câu hỏi')+(e&&e.code==='not_granted'?' (cần cho phép gọi Claude).':''),true)}
+  go.disabled=!S.files.length;
+};
+
+/* ---------- quiz ---------- */
+function upd(){var q=S.q;$('sc').textContent='Điểm: '+q.score+' / '+q.total;$('pg').textContent='Đã làm '+q.done+' / '+q.total+' câu'}
+function showTab(t){$('p1').classList.toggle('hide',t!=='1');$('p2').classList.toggle('hide',t!=='2');
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(b){b.classList.toggle('a',b.dataset.t===t)})}
+Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(b){b.onclick=function(){showTab(b.dataset.t)}});
+function ans(ok,part){var q=S.q;q.done++;if(ok){q.score++;q[part]++}upd();if(q.done===q.total)finish()}
+
+function startQuiz(){
+  var z=S.room.quiz,host=S.room.hostId===S.id,p1=shuf((z.part1||[]).map(function(q){var ix=shuf(q.options.map(function(_,i){return i}));return{q:q.q,options:ix.map(function(i){return q.options[i]}),answer:ix.indexOf(q.answer),keySrc:host?q.keySrc:true}})),p2=shuf((z.part2||[]).map(function(q){return{q:q.q,statements:shuf(q.statements),keySrc:host?q.keySrc:true}}));
+  $('room').classList.toggle('solo',!host);
+  $('editor').classList.add('hide');
+  S.q={score:0,done:0,total:p1.length+p2.length,s1:0,s2:0,n1:p1.length,n2:p2.length};
+  $('quiz').classList.remove('hide');$('final').classList.add('hide');
+  var a=$('p1'),b=$('p2');a.textContent='';b.textContent='';
+  var ai=p1.concat(p2).some(function(x){return x.keySrc===false});
+  $('aiwarn').classList.toggle('hide',!ai);if(ai)$('aiwarn').textContent='🤖 Các câu có biểu tượng robot không có đáp án trong tài liệu nên đáp án do AI tự giải, có thể sai.';
+  p1.forEach(function(q,qi){
+    var c=el('div','card'),fin=false,btns=[];
+    c.appendChild(el('div','q',(q.keySrc===false?'🤖 ':'')+'Câu '+(qi+1)+'. '+q.q));
+    q.options.forEach(function(o,oi){
+      var x=el('button','opt');x.appendChild(el('b','',L[oi]+'.'));x.appendChild(el('span','',o));
+      x.onclick=function(){if(fin)return;fin=true;var ok=oi===q.answer;
+        btns.forEach(function(y,yi){y.disabled=true;if(yi===q.answer){y.classList.add('ok');y.appendChild(el('span','tag','✔ Đáp án đúng'))}else if(yi===oi){y.classList.add('no');y.appendChild(el('span','tag','✘ Bạn chọn sai'))}});
+        ans(ok,'s1')};
+      btns.push(x);c.appendChild(x)});
+    a.appendChild(c)});
+  p2.forEach(function(q,qi){
+    var c=el('div','card'),fin=false,sel=[],btns=[];
+    c.appendChild(el('div','q',(q.keySrc===false?'🤖 ':'')+'Câu '+(qi+1)+'. '+q.q));c.appendChild(el('div','hint','Chọn tất cả các mệnh đề ĐÚNG, rồi bấm Kiểm tra.'));
+    q.statements.forEach(function(s,si){
+      var x=el('button','opt');x.appendChild(el('b','',L.toLowerCase()[si]+')'));x.appendChild(el('span','',s.t));
+      x.onclick=function(){if(fin)return;sel[si]=!sel[si];x.classList.toggle('sel',!!sel[si])};btns.push(x);c.appendChild(x)});
+    var k=el('button','p','Kiểm tra');k.style.marginTop='8px';
+    k.onclick=function(){if(fin)return;fin=true;var all=true;
+      btns.forEach(function(x,si){var cr=q.statements[si].correct,pk=!!sel[si];x.disabled=true;x.classList.remove('sel');
+        if(cr){x.classList.add('ok');x.appendChild(el('span','tag',pk?'✔ Đúng, bạn đã chọn':'✔ Đúng (bạn bỏ sót)'));if(!pk)x.classList.add('miss')}
+        else if(pk){x.classList.add('no');x.appendChild(el('span','tag','✘ Sai, bạn chọn nhầm'))}
+        if(cr!==pk)all=false});
+      c.appendChild(el('div','res',all?'🎉 Chính xác!':'Chưa chính xác'));k.remove();ans(all,'s2')};
+    c.appendChild(k);b.appendChild(c)});
+  if(!p1.length)a.appendChild(el('div','card sub','Tài liệu không có câu phần 1.'));
+  if(!p2.length)b.appendChild(el('div','card sub','Tài liệu không có câu phần 2.'));
+  upd();showTab(p1.length||!p2.length?'1':'2');
+}
+async function finish(){
+  var q=S.q,f=$('final');f.classList.remove('hide');$('room').classList.remove('solo');
+  $('fs').textContent=q.score+' / '+q.total;
+  $('fd').textContent='Phần 1: '+q.s1+'/'+q.n1+' · Phần 2: '+q.s2+'/'+q.n2;
+  var prev=S.res[S.id]||{};
+  try{await S.db.doc('rooms/'+S.code+'/results/'+S.id).set({name:S.name,score:q.score,total:q.total,p1:q.s1,p1t:q.n1,p2:q.s2,p2t:q.n2,best:Math.max(prev.total===q.total?prev.best||0:0,q.score),attempts:(prev.attempts||0)+1,finishedAt:Date.now()});
+    $('fd').textContent+=' · Đã lưu kết quả vào phòng'}catch(e){$('fd').textContent+=' · Không lưu được kết quả: '+(e.message||e.code)}
+  f.scrollIntoView({behavior:'smooth',block:'center'});
+}
+$('redo').onclick=function(){startPlay();window.scrollTo({top:0,behavior:'smooth'})};
+
+/* ---------- giao diện làm bài kiểu từng câu ---------- */
+var PAL=['#3b82f6','#f59e0b','#8b5cf6','#06b6d4','#ec4899','#14b8a6','#f97316','#6366f1'],SH=['▲','◆','●','■','★','⬟','✚','⬢'];
+function startPlay(){
+  var z=S.room.quiz,host=S.room.hostId===S.id;
+  var p1=shuf((z.part1||[]).map(function(q){var ix=shuf(q.options.map(function(_,i){return i}));return{t:1,q:q.q,options:ix.map(function(i){return q.options[i]}),answer:ix.indexOf(q.answer),keySrc:host?q.keySrc:true}})),
+      p2=shuf((z.part2||[]).map(function(q){return{t:2,q:q.q,statements:shuf(q.statements),keySrc:host?q.keySrc:true}}));
+  S.items=p1.concat(p2);S.i=0;S.streak=0;
+  S.q={score:0,done:0,total:S.items.length,s1:0,s2:0,n1:p1.length,n2:p2.length};
+  $('room').classList.toggle('solo',!host);
+  $('quiz').classList.remove('hide');$('final').classList.add('hide');$('editor').classList.add('hide');
+  var ai=host&&S.items.some(function(x){return x.keySrc===false});
+  $('aiwarn').classList.toggle('hide',!ai);if(ai)$('aiwarn').textContent='🤖 Câu có biểu tượng robot không có đáp án trong tài liệu nên đáp án do AI tự giải, có thể sai. (Chỉ chủ phòng thấy dòng này.)';
+  upd();showQ();
+}
+function showQ(){
+  var q=S.q,it=S.items[S.i],P=$('play');P.textContent='';
+  var top=el('div','ptop');top.appendChild(el('span','pchip','Phần '+it.t+' · Câu '+(S.i+1)+'/'+q.total));top.appendChild(el('span','pchip',S.streak>1?'🔥 '+S.streak+' liên tiếp':'Đúng '+q.score));P.appendChild(top);
+  var bar=el('div','bar'),fl=el('i');fl.style.width=(S.i/q.total*100)+'%';bar.appendChild(fl);P.appendChild(bar);
+  P.appendChild(el('div','qcard',(it.keySrc===false?'🤖 ':'')+it.q));
+  if(it.t===2)P.appendChild(el('div','phint','Chọn tất cả mệnh đề ĐÚNG rồi bấm Kiểm tra'));
+  var g=el('div','tiles'+(it.t===2?' one':'')),tiles=[],fin=false,ok=false,next=el('button','p w','');next.classList.add('hide');
+  function after(good){ok=good;next.textContent=S.i+1<q.total?'Tiếp theo →':'Xem kết quả';next.classList.remove('hide')}
+  next.onclick=function(){S.streak=ok?S.streak+1:0;ans(ok,it.t===1?'s1':'s2');if(S.i+1<q.total){S.i++;showQ();window.scrollTo({top:0,behavior:'smooth'})}else P.textContent=''};
+  P.appendChild(g);
+  if(it.t===1){
+    it.options.forEach(function(o,oi){
+      var b=el('button','tile');b.style.background=PAL[oi%8];b.appendChild(el('span','sh',SH[oi%8]));b.appendChild(el('span','tx',o));
+      b.onclick=function(){if(fin)return;fin=true;
+        tiles.forEach(function(x,xi){x.disabled=true;
+          if(xi===it.answer){x.classList.add('ok');x.appendChild(el('span','tg','✔ Đáp án đúng'))}
+          else if(xi===oi){x.classList.add('no');x.appendChild(el('span','tg','✘ Bạn chọn sai'))}
+          else x.classList.add('dim')});
+        after(oi===it.answer)};
+      tiles.push(b);g.appendChild(b)});
+  }else{
+    var sel=[];
+    it.statements.forEach(function(s,si){
+      var b=el('button','tile');b.style.background=PAL[si%8];b.appendChild(el('span','sh',L.toLowerCase()[si]+')'));b.appendChild(el('span','tx',s.t));
+      b.onclick=function(){if(fin)return;sel[si]=!sel[si];b.classList.toggle('sel',!!sel[si])};tiles.push(b);g.appendChild(b)});
+    var k=el('button','p w','Kiểm tra');
+    k.onclick=function(){if(fin)return;fin=true;var all=true;
+      tiles.forEach(function(x,si){var cr=it.statements[si].correct,pk=!!sel[si];x.disabled=true;x.classList.remove('sel');
+        if(cr){x.classList.add('ok');x.appendChild(el('span','tg',pk?'✔ Đúng':'✔ Đúng (bạn bỏ sót)'))}
+        else if(pk){x.classList.add('no');x.appendChild(el('span','tg','✘ Sai, bạn chọn nhầm'))}
+        else x.classList.add('dim');
+        if(cr!==pk)all=false});
+      k.remove();after(all)};
+    P.appendChild(k);
+  }
+  P.appendChild(next);
+}
+
+/* ---------- chủ phòng sửa câu hỏi & đáp án ---------- */
+function ta(v,rows,fn){var t=el('textarea');t.rows=rows||2;t.value=v;t.oninput=function(){fn(t.value)};return t}
+$('ed').onclick=function(){buildEditor(JSON.parse(JSON.stringify(S.room.quiz)))};
+function buildEditor(z){
+  var E=$('editor');E.classList.remove('hide');
+  z.part1=z.part1||[];z.part2=z.part2||[];
+  function draw(){
+    E.textContent='';E.appendChild(el('h2','','✏️ Sửa câu hỏi & đáp án'));
+    E.appendChild(el('div','sub','Sửa chữ nếu AI đọc sai; chọn nút tròn / ô tích để đặt đáp án đúng. Sau khi lưu, mọi người trong phòng sẽ làm lại từ đầu với đề đã sửa.'));
+    E.appendChild(el('h3','','Phần 1 · Chọn một đáp án'));
+    z.part1.forEach(function(q,qi){
+      var b=el('div','eq'),h=el('div','eh');h.appendChild(el('span','','Câu '+(qi+1)+(q.keySrc===false?'  🤖 AI chọn đáp án, hãy kiểm tra':'')));
+      var d=el('button','g xs','🗑 Xóa câu');d.onclick=function(){z.part1.splice(qi,1);draw()};h.appendChild(d);b.appendChild(h);
+      b.appendChild(ta(q.q,2,function(v){q.q=v}));
+      q.options.forEach(function(o,oi){
+        var r=el('div','er'),rd=el('input');rd.type='radio';rd.name='e1-'+qi;rd.checked=q.answer===oi;rd.setAttribute('aria-label','Đáp án đúng');
+        rd.onchange=function(){q.answer=oi;q.keySrc=true};
+        r.appendChild(rd);r.appendChild(el('b','',L[oi]+'.'));var t=ta(o,1,function(v){q.options[oi]=v});r.appendChild(t);
+        if(q.options.length>2){var x=el('button','g xs','×');x.onclick=function(){q.options.splice(oi,1);if(q.answer===oi)q.answer=0;else if(q.answer>oi)q.answer--;draw()};r.appendChild(x)}
+        b.appendChild(r)});
+      var a=el('button','g xs','+ Thêm phương án');a.onclick=function(){q.options.push('');draw()};b.appendChild(a);
+      E.appendChild(b)});
+    if(!z.part1.length)E.appendChild(el('div','sub','Không có câu phần 1.'));
+    E.appendChild(el('h3','','Phần 2 · Đúng sai (chọn nhiều)'));
+    z.part2.forEach(function(q,qi){
+      var b=el('div','eq'),h=el('div','eh');h.appendChild(el('span','','Câu '+(qi+1)+(q.keySrc===false?' 🤖 AI chọn đáp án, hãy kiểm tra':'')+' (tích ô = mệnh đề ĐÚNG)'));
+      var d=el('button','g xs','🗑 Xóa câu');d.onclick=function(){z.part2.splice(qi,1);draw()};h.appendChild(d);b.appendChild(h);
+      b.appendChild(ta(q.q,2,function(v){q.q=v}));
+      q.statements.forEach(function(s,si){
+        var r=el('div','er'),cb=el('input');cb.type='checkbox';cb.checked=!!s.correct;cb.setAttribute('aria-label','Mệnh đề đúng');
+        cb.onchange=function(){s.correct=cb.checked;q.keySrc=true};
+        r.appendChild(cb);r.appendChild(el('b','',L.toLowerCase()[si]+')'));r.appendChild(ta(s.t,1,function(v){s.t=v}));
+        if(q.statements.length>2){var x=el('button','g xs','×');x.onclick=function(){q.statements.splice(si,1);draw()};r.appendChild(x)}
+        b.appendChild(r)});
+      var a=el('button','g xs','+ Thêm mệnh đề');a.onclick=function(){q.statements.push({t:'',correct:false});draw()};b.appendChild(a);
+      E.appendChild(b)});
+    if(!z.part2.length)E.appendChild(el('div','sub','Không có câu phần 2.'));
+    var row=el('div','row'),sv=el('button','p','💾 Lưu thay đổi'),cn=el('button','g','Hủy');
+    cn.onclick=function(){E.classList.add('hide')};
+    sv.onclick=async function(){
+      var bad=z.part1.some(function(q){return !q.q.trim()||q.options.some(function(o){return !o.trim()})})||z.part2.some(function(q){return !q.q.trim()||q.statements.some(function(s){return !s.t.trim()})});
+      if(bad){msg('em','Còn ô trống: hãy điền hoặc xóa phương án / mệnh đề trống.',true);return}
+      if(!z.part1.length&&!z.part2.length){msg('em','Đề cần ít nhất một câu.',true);return}
+      sv.disabled=true;
+      try{await S.db.doc('rooms/'+S.code).update({quiz:z,quizVer:Date.now(),status:'waiting'})}catch(e){msg('em','Không lưu được: '+(e.message||e.code),true);sv.disabled=false}
+    };
+    row.appendChild(sv);row.appendChild(cn);E.appendChild(row);
+    var m=el('div','msg');m.id='em';E.appendChild(m);
+  }
+  draw();E.scrollIntoView({behavior:'smooth'});
+}
+
+route();
+})();
+(function(){var ak=document.getElementById('akey'),b=document.getElementById('aks');ak.value=lsGet('qz_key')||'';
+b.onclick=function(){try{localStorage.setItem('qz_key',ak.value.trim());b.textContent='Đã lưu ✓'}catch(e){b.textContent='Không lưu được'}setTimeout(function(){b.textContent='Lưu khóa'},1500)}})();
+</script>
+</body>
+</html>
