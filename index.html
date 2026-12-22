@@ -159,7 +159,7 @@ button.pchip{cursor:pointer;transition:background .15s}button.pchip:hover{backgr
 .tile:hover:not(:disabled){transform:translateY(-2px)}
 .tile:active:not(:disabled){transform:translateY(2px) scale(.99)}
 .tile:disabled{cursor:default}
-.tile .sh{flex:none;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.22);display:grid;place-items:center;font-size:.95rem}
+.tile .sh{flex:none;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.24);box-shadow:inset 0 0 0 2px rgba(255,255,255,.28);display:grid;place-items:center;font-size:1rem;font-weight:800;line-height:1;text-transform:uppercase;font-variant-numeric:tabular-nums}
 .tile .tx{flex:1;white-space:pre-wrap}
 .tile .tg{font-size:.8rem;white-space:nowrap;background:rgba(0,0,0,.24);padding:3px 10px;border-radius:99px}
 .tile.sel{outline:3px solid #fff;outline-offset:2px;transform:translateY(2px)}
@@ -167,6 +167,9 @@ button.pchip{cursor:pointer;transition:background .15s}button.pchip:hover{backgr
 .tile.no{--c:#dc2626!important;animation:shake .42s}
 .tile.dim{opacity:.4}
 #play .p.w{margin-top:14px;background:#fff;color:#5b21b6;font-size:1.05rem;position:sticky;bottom:calc(12px + env(safe-area-inset-bottom,0px));box-shadow:0 12px 26px -10px rgba(0,0,0,.6);animation:rise .26s backwards}
+.exp{background:var(--card);color:var(--tx);border-radius:18px;padding:14px 16px;margin-top:14px;box-shadow:var(--sh);border-left:5px solid #f59e0b;animation:rise .3s cubic-bezier(.2,.8,.2,1) backwards}
+.eht{font-weight:700;margin-bottom:4px}
+.ebd{max-height:min(26vh,200px);overflow-y:auto;overscroll-behavior:contain;font-size:.97rem;line-height:1.5;white-space:pre-wrap;word-break:break-word}
 .final{text-align:center;padding:26px 20px;animation:pop .5s cubic-bezier(.2,1.2,.4,1) backwards}
 .ftitle{font-weight:700;color:var(--mut);margin-bottom:12px}
 .ring{width:156px;height:156px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;background:conic-gradient(var(--pri2) calc(var(--p,0)*1%),var(--line) 0)}
@@ -217,7 +220,7 @@ button.pchip{cursor:pointer;transition:background .15s}button.pchip:hover{backgr
     <div id="drop" tabindex="0">Bấm để chọn, kéo thả hoặc dán ảnh / PDF / tệp .txt .md .csv .json<br><small>AI chỉ trích nguyên văn câu hỏi có sẵn, không tự thêm hay sửa.</small></div>
     <input id="file" type="file" accept="image/*,application/pdf,.pdf,.txt,.md,.csv,.json,text/plain" multiple hidden>
     <div id="prev"></div>
-    <div class="row"><button class="p" id="go" disabled>Trích câu hỏi</button><button class="g hide" id="ed">✏️ Sửa câu hỏi & đáp án</button></div>
+    <div class="row"><button class="p" id="go" disabled>Trích câu hỏi</button><button class="g hide" id="ed">✏️ Sửa câu hỏi & đáp án</button><button class="g hide" id="gex">💡 Tạo giải thích</button></div>
     <div class="row"><button class="p hide" id="stt">▶ Bắt đầu cho mọi người</button><button class="g hide" id="stp">⏸ Về phòng chờ</button><span class="sub" id="sts"></span></div>
     <div class="sub" id="mem" style="margin-top:8px"></div>
     <div class="msg" id="st"></div></div>
@@ -402,7 +405,7 @@ function onRoom(snap){
   if(!snap.exists){$('rtitle').textContent='Phòng không tồn tại';return}
   var r=snap.data();S.room=r;renderProg();
   $('rtitle').textContent=(r.mode==='homework'?'📚 ':'')+r.title;remember(S.code,r.title);$('rinfo').textContent='Chủ phòng: '+r.hostName;
-  var host=r.hostId===S.id,hw=r.mode==='homework';$('hostbox').classList.toggle('hide',!host);$('ed').classList.toggle('hide',!(host&&r.quiz));
+  var host=r.hostId===S.id,hw=r.mode==='homework';$('hostbox').classList.toggle('hide',!host);$('ed').classList.toggle('hide',!(host&&r.quiz));$('gex').classList.toggle('hide',!(host&&r.quiz));
   $('stt').classList.toggle('hide',!(host&&r.quiz&&r.status!=='started'&&!hw));$('stp').classList.toggle('hide',!(host&&r.status==='started'&&!hw));$('sts').textContent=host&&r.quiz?(hw?'Bài tập về nhà: mọi người làm bất cứ lúc nào':r.status==='started'?'Đang diễn ra: mọi người đang làm bài':'Đang ở phòng chờ'):'';
   var play=r.quiz&&(host||hw||r.status==='started');if(!play){$('wait').classList.toggle('hide',host);$('wmsg').textContent=r.quiz?'Đang chờ chủ phòng bấm Bắt đầu...':(hw?'Bài tập chưa sẵn sàng, hãy quay lại sau.':'Chủ phòng chưa tải đề lên.');$('quiz').classList.add('hide');$('room').classList.remove('solo');endPlay();S.ver=null;return}
   $('wait').classList.add('hide');
@@ -472,12 +475,12 @@ go.onclick=async function(){
     msg('st','Claude đang đọc và trích câu hỏi nguyên văn...'+(cut?' (chỉ đọc tối đa 20 trang/ảnh đầu)':''));
     var prompt='Nhiệm vụ: TRÍCH XUẤT câu hỏi trắc nghiệm có sẵn trong ảnh/tệp đính kèm và phân loại. TUYỆT ĐỐI không tự tạo thêm câu hỏi, không diễn đạt lại, không sửa chữ nào của câu hỏi hay đáp án (giữ nguyên văn, kể cả lỗi chính tả, giữ nguyên thứ tự). Trích đủ mọi câu có trong tài liệu, không bỏ sót.\n'+
     'Phân loại: "part1" = câu chọn MỘT đáp án đúng trong các phương án (A,B,C,D...). "part2" = câu dạng đúng/sai gồm nhiều mệnh đề (a,b,c,d...) mà mỗi mệnh đề đúng hoặc sai; trong đó "correct" là true nếu mệnh đề đúng. Phần "q" của part2 là đoạn dẫn/câu hỏi chung (nguyên văn); "t" là nguyên văn mệnh đề (bỏ nhãn a), b)).\n'+
-    'Đáp án: BẮT BUỘC phải có đáp án cho MỌI câu. Nếu tài liệu có đáp án (đánh dấu, gạch chân, in đậm, bảng đáp án, ghi rõ...) thì dùng đúng và đặt "keySrc":true. Nếu tài liệu KHÔNG cho đáp án, hãy tự giải câu hỏi và chọn đáp án đúng nhất (với câu đúng/sai thì xác định từng mệnh đề đúng hay sai) rồi đặt "keySrc":false. Không được để trống đáp án. Không viết giải thích.\n'+
-    'Chỉ trả JSON thuần, không markdown, đúng dạng: {"part1":[{"q":"...","options":["...","..."],"answer":0,"keySrc":true}],"part2":[{"q":"...","statements":[{"t":"...","correct":true}],"keySrc":true}]}. "options" không kèm nhãn A,B,C,D; "answer" là chỉ số bắt đầu từ 0. Nếu không có câu loại nào thì để mảng rỗng.'+(text?'\n\nNỘI DUNG TỆP:'+text:'');
+    'Đáp án: BẮT BUỘC phải có đáp án cho MỌI câu. Nếu tài liệu có đáp án (đánh dấu, gạch chân, in đậm, bảng đáp án, ghi rõ...) thì dùng đúng và đặt "keySrc":true. Nếu tài liệu KHÔNG cho đáp án, hãy tự giải câu hỏi và chọn đáp án đúng nhất (với câu đúng/sai thì xác định từng mệnh đề đúng hay sai) rồi đặt "keySrc":false. Không được để trống đáp án. Với mỗi câu hãy thêm trường "explain": giải thích NGẮN GỌN, dễ hiểu (1 đến 3 câu, tối đa khoảng 220 ký tự) vì sao đáp án đúng là như vậy; với câu đúng/sai thì nêu ngắn mệnh đề nào sai và vì sao. Nếu tài liệu có sẵn lời giải thì rút gọn từ đó. Phần giải thích không được làm thay đổi hay thêm bớt câu hỏi.\n'+
+    'Chỉ trả JSON thuần, không markdown, đúng dạng: {"part1":[{"q":"...","options":["...","..."],"answer":0,"keySrc":true,"explain":"..."}],"part2":[{"q":"...","statements":[{"t":"...","correct":true}],"keySrc":true,"explain":"..."}]}. "options" không kèm nhãn A,B,C,D; "answer" là chỉ số bắt đầu từ 0. Nếu không có câu loại nào thì để mảng rỗng.'+(text?'\n\nNỘI DUNG TỆP:'+text:'');
     var o={modelTier:'complex'};if(imgs.length)o.images=imgs;
     var r=await S.sample.json(prompt,o);
-    var p1=(r&&r.part1||[]).filter(function(x){return x&&x.q&&Array.isArray(x.options)&&x.options.length>1}).map(function(x){var ok=Number.isInteger(x.answer)&&x.answer>=0&&x.answer<x.options.length;return{q:String(x.q),options:x.options.map(String),answer:ok?x.answer:0,keySrc:ok&&x.keySrc!==false}});
-    var p2=(r&&r.part2||[]).filter(function(x){return x&&x.q&&Array.isArray(x.statements)&&x.statements.length>1}).map(function(x){return{q:String(x.q),statements:x.statements.map(function(s){return{t:String(s.t),correct:!!s.correct}}),keySrc:x.keySrc!==false}});
+    var p1=(r&&r.part1||[]).filter(function(x){return x&&x.q&&Array.isArray(x.options)&&x.options.length>1}).map(function(x){var ok=Number.isInteger(x.answer)&&x.answer>=0&&x.answer<x.options.length;return{q:String(x.q),options:x.options.map(String),answer:ok?x.answer:0,keySrc:ok&&x.keySrc!==false,explain:String(x.explain||'').slice(0,400)}});
+    var p2=(r&&r.part2||[]).filter(function(x){return x&&x.q&&Array.isArray(x.statements)&&x.statements.length>1}).map(function(x){return{q:String(x.q),statements:x.statements.map(function(s){return{t:String(s.t),correct:!!s.correct}}),keySrc:x.keySrc!==false,explain:String(x.explain||'').slice(0,400)}});
     if(!p1.length&&!p2.length)throw new Error('Không tìm thấy câu hỏi nào trong tài liệu');
     await S.db.doc('rooms/'+S.code).update({quiz:{part1:p1,part2:p2},quizVer:Date.now(),status:'waiting',source:S.files.map(function(f){return f.name}).join(', ')});
     msg('st','Đã trích '+p1.length+' câu phần 1 và '+p2.length+' câu phần 2. Mọi người trong phòng có thể làm bài ngay.');
@@ -545,8 +548,8 @@ $('redo').onclick=function(){startPlay()};$('exitq').onclick=endPlay;$('resume')
 var PAL=['#3b82f6','#f59e0b','#8b5cf6','#06b6d4','#ec4899','#14b8a6','#f97316','#6366f1'],SH=['▲','◆','●','■','★','⬟','✚','⬢'];
 function startPlay(){
   var z=S.room.quiz,host=S.room.hostId===S.id;
-  var p1=shuf((z.part1||[]).map(function(q){var ix=shuf(q.options.map(function(_,i){return i}));return{t:1,q:q.q,options:ix.map(function(i){return q.options[i]}),answer:ix.indexOf(q.answer),keySrc:host?q.keySrc:true}})),
-      p2=shuf((z.part2||[]).map(function(q){return{t:2,q:q.q,statements:shuf(q.statements),keySrc:host?q.keySrc:true}}));
+  var p1=shuf((z.part1||[]).map(function(q){var ix=shuf(q.options.map(function(_,i){return i}));return{t:1,q:q.q,options:ix.map(function(i){return q.options[i]}),answer:ix.indexOf(q.answer),ex:q.explain||'',keySrc:host?q.keySrc:true}})),
+      p2=shuf((z.part2||[]).map(function(q){return{t:2,q:q.q,statements:shuf(q.statements),ex:q.explain||'',keySrc:host?q.keySrc:true}}));
   S.items=p1.concat(p2);S.i=0;S.streak=0;S.marks=[];
   S.q={score:0,done:0,total:S.items.length,s1:0,s2:0,n1:p1.length,n2:p2.length};
   $('room').classList.toggle('solo',!host);
@@ -564,12 +567,20 @@ function showQ(){
   P.appendChild(el('div','qcard',(it.keySrc===false?'🤖 ':'')+it.q));
   if(it.t===2)P.appendChild(el('div','phint','Chọn tất cả mệnh đề ĐÚNG rồi bấm Kiểm tra'));
   var g=el('div','tiles'+(it.t===2?' one':'')),tiles=[],fin=false,ok=false,next=el('button','p w','');next.classList.add('hide');
-  function after(good){ok=good;next.textContent=S.i+1<q.total?'Tiếp theo →':'Xem kết quả';next.classList.remove('hide')}
+  function showEx(){
+    var d=el('div','exp'),txt=it.ex;
+    d.appendChild(el('div','eht','💡 Giải thích'));
+    if(!txt){
+      if(it.t===1)txt='Đáp án đúng là '+L[it.answer]+': '+it.options[it.answer];
+      else{var c=[];it.statements.forEach(function(s,i){if(s.correct)c.push(L.toLowerCase()[i])});txt='Các mệnh đề đúng: '+(c.length?c.join(', '):'không có mệnh đề nào')+'.'}}
+    d.appendChild(el('div','ebd',txt));P.insertBefore(d,next);
+    try{d.scrollIntoView({block:'nearest',behavior:'smooth'})}catch(e){}}
+  function after(good){ok=good;if(!good)showEx();next.textContent=S.i+1<q.total?'Tiếp theo →':'Xem kết quả';next.classList.remove('hide')}
   next.onclick=function(){S.streak=ok?S.streak+1:0;ans(ok,it.t===1?'s1':'s2');if(S.i+1<q.total){S.i++;showQ();$('quiz').scrollTop=0}else P.textContent=''};
   P.appendChild(g);
   if(it.t===1){
     it.options.forEach(function(o,oi){
-      var b=el('button','tile');b.style.setProperty('--c',PAL[oi%8]);b.appendChild(el('span','sh',SH[oi%8]));b.appendChild(el('span','tx',o));
+      var b=el('button','tile');b.style.setProperty('--c',PAL[oi%8]);b.appendChild(el('span','sh',L[oi]));b.appendChild(el('span','tx',o));
       b.onclick=function(){if(fin)return;fin=true;
         tiles.forEach(function(x,xi){x.disabled=true;
           if(xi===it.answer){x.classList.add('ok');x.appendChild(el('span','tg','✔ Đáp án đúng'))}
@@ -580,7 +591,7 @@ function showQ(){
   }else{
     var sel=[];
     it.statements.forEach(function(s,si){
-      var b=el('button','tile');b.style.setProperty('--c',PAL[si%8]);b.appendChild(el('span','sh',L.toLowerCase()[si]+')'));b.appendChild(el('span','tx',s.t));
+      var b=el('button','tile');b.style.setProperty('--c',PAL[si%8]);b.appendChild(el('span','sh',L.toLowerCase()[si]));b.appendChild(el('span','tx',s.t));
       b.onclick=function(){if(fin)return;sel[si]=!sel[si];b.classList.toggle('sel',!!sel[si])};tiles.push(b);g.appendChild(b)});
     var k=el('button','p w','Kiểm tra');
     k.onclick=function(){if(fin)return;fin=true;var all=true;
@@ -596,6 +607,20 @@ function showQ(){
 }
 
 /* ---------- chủ phòng sửa câu hỏi & đáp án ---------- */
+$('gex').onclick=async function(){
+  var z=S.room&&S.room.quiz,b=$('gex');if(!z)return;
+  b.disabled=true;msg('st','Đang tạo giải thích cho từng câu...');
+  try{
+    var data={part1:(z.part1||[]).map(function(q){return{q:q.q,options:q.options,answer:q.answer}}),part2:(z.part2||[]).map(function(q){return{q:q.q,statements:q.statements}})};
+    var pr='Với mỗi câu trắc nghiệm dưới đây, viết một lời giải thích NGẮN GỌN, dễ hiểu (1 đến 3 câu, tối đa khoảng 220 ký tự) vì sao đáp án đúng là như vậy. Với part1, "answer" là chỉ số (từ 0) của đáp án đúng. Với part2, mỗi mệnh đề có "correct" true/false: nêu ngắn mệnh đề nào sai và vì sao. KHÔNG sửa hay thêm câu hỏi. Chỉ trả JSON thuần, không markdown, đúng dạng {"part1":["giải thích câu 1",...],"part2":["giải thích câu 1",...]}, mảng giải thích phải cùng thứ tự và cùng số lượng với đề.\n\n'+JSON.stringify(data);
+    var r=await S.sample.json(pr,{modelTier:'complex'}),z2=JSON.parse(JSON.stringify(z)),c=0;
+    (r.part1||[]).forEach(function(t,i){if(z2.part1[i]&&t){z2.part1[i].explain=String(t).slice(0,400);c++}});
+    (r.part2||[]).forEach(function(t,i){if(z2.part2[i]&&t){z2.part2[i].explain=String(t).slice(0,400);c++}});
+    if(!c)throw new Error('Không nhận được giải thích nào');
+    await S.db.doc('rooms/'+S.code).update({quiz:z2});
+    msg('st','Đã tạo giải thích cho '+c+' câu. Người làm bài mới sẽ thấy khi chọn sai.');
+  }catch(e){msg('st','Lỗi: '+((e&&e.message)||'không tạo được giải thích'),true)}
+  b.disabled=false};
 function ta(v,rows,fn){var t=el('textarea');t.rows=rows||2;t.value=v;t.oninput=function(){fn(t.value)};return t}
 $('ed').onclick=function(){buildEditor(JSON.parse(JSON.stringify(S.room.quiz)))};
 function buildEditor(z){
@@ -615,6 +640,7 @@ function buildEditor(z){
         r.appendChild(rd);r.appendChild(el('b','',L[oi]+'.'));var t=ta(o,1,function(v){q.options[oi]=v});r.appendChild(t);
         if(q.options.length>2){var x=el('button','g xs','×');x.onclick=function(){q.options.splice(oi,1);if(q.answer===oi)q.answer=0;else if(q.answer>oi)q.answer--;draw()};r.appendChild(x)}
         b.appendChild(r)});
+      var ex=ta(q.explain||'',2,function(v){q.explain=v});ex.placeholder='Giải thích đáp án (hiện cho người chọn sai)';ex.style.marginTop='8px';b.appendChild(ex);
       var a=el('button','g xs','+ Thêm phương án');a.onclick=function(){q.options.push('');draw()};b.appendChild(a);
       E.appendChild(b)});
     if(!z.part1.length)E.appendChild(el('div','sub','Không có câu phần 1.'));
@@ -629,6 +655,7 @@ function buildEditor(z){
         r.appendChild(cb);r.appendChild(el('b','',L.toLowerCase()[si]+')'));r.appendChild(ta(s.t,1,function(v){s.t=v}));
         if(q.statements.length>2){var x=el('button','g xs','×');x.onclick=function(){q.statements.splice(si,1);draw()};r.appendChild(x)}
         b.appendChild(r)});
+      var ex=ta(q.explain||'',2,function(v){q.explain=v});ex.placeholder='Giải thích đáp án (hiện cho người chọn sai)';ex.style.marginTop='8px';b.appendChild(ex);
       var a=el('button','g xs','+ Thêm mệnh đề');a.onclick=function(){q.statements.push({t:'',correct:false});draw()};b.appendChild(a);
       E.appendChild(b)});
     if(!z.part2.length)E.appendChild(el('div','sub','Không có câu phần 2.'));
