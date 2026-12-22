@@ -151,6 +151,8 @@ button.pchip{cursor:pointer;transition:background .15s}button.pchip:hover{backgr
 .bar i{display:block;width:100%;height:100%;background:linear-gradient(90deg,#fde047,#fb923c);transform-origin:left;transition:transform .6s cubic-bezier(.2,.8,.2,1)}
 .qcard{background:var(--card);color:var(--tx);border-radius:24px;padding:28px 22px;font-size:1.25rem;font-weight:700;line-height:1.45;text-align:center;margin:16px 0;min-height:112px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;white-space:pre-wrap;box-shadow:var(--sh);animation:rise .32s cubic-bezier(.2,.8,.2,1) backwards}
 .qimg{max-width:100%;max-height:36vh;object-fit:contain;border-radius:14px;background:#fff}
+.eimg{margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ethumb{max-width:150px;max-height:100px;object-fit:contain;border-radius:10px;border:1.5px solid var(--line);background:#fff}
 .qph{font-size:.85rem;color:var(--mut);font-weight:500}
 .phint{color:#fff;text-align:center;margin-bottom:10px;opacity:.92;font-size:.95rem}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -459,6 +461,13 @@ async function cropFig(blob,box){
   for(var i=0;i<qs.length;i++){d=cv.toDataURL('image/jpeg',qs[i]);if(d.length<700000)break}
   if(d.length>=950000)return null;
   return{d:d,w:cw,h:ch}}
+async function fileToJpeg(f){
+  var bmp=await createImageBitmap(f),W=bmp.width,H=bmp.height,sc=Math.min(1,900/Math.max(W,H)),cw=Math.max(1,Math.round(W*sc)),ch=Math.max(1,Math.round(H*sc));
+  var cv=document.createElement('canvas');cv.width=cw;cv.height=ch;var cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cw,ch);cx.drawImage(bmp,0,0,cw,ch);
+  var d='',qs=[0.82,0.68,0.54];
+  for(var i=0;i<qs.length;i++){d=cv.toDataURL('image/jpeg',qs[i]);if(d.length<700000)break}
+  if(d.length>=950000)throw new Error('Ảnh quá lớn');
+  return{d:d}}
 function getImg(key){S.imgc=S.imgc||{};
   if(!S.imgc[key])S.imgc[key]=S.db.doc('rooms/'+S.code+'/images/'+key).get().then(function(d){return d.exists?d.data().d:null}).catch(function(){S.imgc[key]=null;return null});
   return S.imgc[key]}
@@ -658,6 +667,26 @@ $('ed').onclick=function(){buildEditor(JSON.parse(JSON.stringify(S.room.quiz)))}
 function buildEditor(z){
   var E=$('editor');E.classList.remove('hide');
   z.part1=z.part1||[];z.part2=z.part2||[];
+  var pend={},stamp=Date.now().toString(36),cnt=0;
+  function imgBlock(q,b){
+    var w=el('div','eimg');
+    if(q.img){var im=el('img','ethumb');im.alt='Hình của câu hỏi';
+      if(pend[q.img])im.src=pend[q.img];else getImg(q.img).then(function(d){if(d)im.src=d});
+      w.appendChild(im)}
+    var fi=el('input');fi.type='file';fi.accept='image/*';fi.hidden=true;
+    var bt=el('button','g xs',q.img?'🖼 Đổi hình':'🖼 Thêm hình');bt.type='button';
+    bt.onclick=function(){fi.click()};
+    fi.onchange=async function(){
+      var f=fi.files&&fi.files[0];if(!f)return;
+      bt.disabled=true;bt.textContent='Đang xử lý ảnh...';
+      try{var r=await fileToJpeg(f),k=stamp+'e'+(++cnt);pend[k]=r.d;q.img=k;draw()}
+      catch(e){msg('em','Không đọc được ảnh này ('+((e&&e.message)||'lỗi')+'). Hãy dùng ảnh JPG hoặc PNG.',true);bt.disabled=false;bt.textContent=q.img?'🖼 Đổi hình':'🖼 Thêm hình'}};
+    w.appendChild(bt);w.appendChild(fi);
+    if(q.img){var rm=el('button','g xs','🗑 Gỡ hình');rm.type='button';rm.onclick=function(){q.img='';draw()};w.appendChild(rm)}
+    b.appendChild(w)}
+  async function savePend(){
+    var ks=[];z.part1.concat(z.part2).forEach(function(q){if(q.img&&pend[q.img])ks.push(q.img)});
+    for(var i=0;i<ks.length;i++)await S.db.doc('rooms/'+S.code+'/images/'+ks[i]).set({d:pend[ks[i]]})}
   function draw(){
     E.textContent='';E.appendChild(el('h2','','✏️ Sửa câu hỏi & đáp án'));
     E.appendChild(el('div','sub','Sửa chữ nếu AI đọc sai; chọn nút tròn / ô tích để đặt đáp án đúng. Sau khi lưu, mọi người trong phòng sẽ làm lại từ đầu với đề đã sửa.'));
@@ -673,7 +702,7 @@ function buildEditor(z){
         if(q.options.length>2){var x=el('button','g xs','×');x.onclick=function(){q.options.splice(oi,1);if(q.answer===oi)q.answer=0;else if(q.answer>oi)q.answer--;draw()};r.appendChild(x)}
         b.appendChild(r)});
       var ex=ta(q.explain||'',2,function(v){q.explain=v});ex.placeholder='Giải thích đáp án (hiện cho người chọn sai)';ex.style.marginTop='8px';b.appendChild(ex);
-      if(q.img){var ri=el('button','g xs','🖼 Câu có hình kèm · bấm để gỡ hình');ri.style.marginTop='8px';ri.onclick=function(){q.img='';draw()};b.appendChild(ri)}
+      imgBlock(q,b);
       var a=el('button','g xs','+ Thêm phương án');a.onclick=function(){q.options.push('');draw()};b.appendChild(a);
       E.appendChild(b)});
     if(!z.part1.length)E.appendChild(el('div','sub','Không có câu phần 1.'));
@@ -689,7 +718,7 @@ function buildEditor(z){
         if(q.statements.length>2){var x=el('button','g xs','×');x.onclick=function(){q.statements.splice(si,1);draw()};r.appendChild(x)}
         b.appendChild(r)});
       var ex=ta(q.explain||'',2,function(v){q.explain=v});ex.placeholder='Giải thích đáp án (hiện cho người chọn sai)';ex.style.marginTop='8px';b.appendChild(ex);
-      if(q.img){var ri=el('button','g xs','🖼 Câu có hình kèm · bấm để gỡ hình');ri.style.marginTop='8px';ri.onclick=function(){q.img='';draw()};b.appendChild(ri)}
+      imgBlock(q,b);
       var a=el('button','g xs','+ Thêm mệnh đề');a.onclick=function(){q.statements.push({t:'',correct:false});draw()};b.appendChild(a);
       E.appendChild(b)});
     if(!z.part2.length)E.appendChild(el('div','sub','Không có câu phần 2.'));
@@ -700,7 +729,7 @@ function buildEditor(z){
       if(bad){msg('em','Còn ô trống: hãy điền hoặc xóa phương án / mệnh đề trống.',true);return}
       if(!z.part1.length&&!z.part2.length){msg('em','Đề cần ít nhất một câu.',true);return}
       sv.disabled=true;
-      try{await S.db.doc('rooms/'+S.code).update({quiz:z,quizVer:Date.now(),status:'waiting'})}catch(e){msg('em','Không lưu được: '+(e.message||e.code),true);sv.disabled=false}
+      try{await savePend();await S.db.doc('rooms/'+S.code).update({quiz:z,quizVer:Date.now(),status:'waiting'})}catch(e){msg('em','Không lưu được: '+(e.message||e.code)+(e.code==='permission-denied'?' (có thể cần cập nhật Firestore Rules mới cho phần hình).':''),true);sv.disabled=false}
     };
     row.appendChild(sv);row.appendChild(cn);E.appendChild(row);
     var m=el('div','msg');m.id='em';E.appendChild(m);
