@@ -74,7 +74,7 @@ textarea{margin:0;resize:vertical}
 /* ---------- trang chủ ---------- */
 #home{max-width:480px;margin:0 auto;display:flex;flex-direction:column}
 #home .grid{display:contents}
-.jcard{order:1}.ncard{order:2}.ccard{order:3}#hm{order:4}
+.jcard{order:1}.ncard{order:2}.ccard{order:3}.scard{order:4}#hm{order:5}
 .hero{text-align:center;padding:6px 0 24px}
 .logo{width:78px;height:78px;margin:0 auto 14px;border-radius:26px;display:grid;place-items:center;font-size:2.3rem;background:linear-gradient(145deg,#fff,#e9d5ff);box-shadow:0 16px 36px -12px rgba(0,0,0,.6),inset 0 -5px 0 rgba(109,40,217,.16);animation:bob 4.5s ease-in-out infinite}
 .hero h1{margin:0 0 6px;font-size:2.6rem;font-weight:800;letter-spacing:-.035em;line-height:1.1}
@@ -257,7 +257,7 @@ img{max-width:100%}
 </head>
 <body>
 <div class="topbar"><button class="sbtn" id="sbtn">📁 Phòng đã tạo</button><span class="brand">QuizRoom</span></div>
-<aside class="side hide" id="side"><div class="sh"><b>📁 Phòng đã tạo</b><button class="g xs" id="sx" aria-label="Đóng">✕</button></div><div id="mine" class="slist sub">Đang tải...</div><div class="sh2">🕘 Gần đây</div><div id="recent" class="slist sub"></div></aside>
+<aside class="side hide" id="side"><div class="sh"><b>📁 Phòng đã tạo</b><button class="g xs" id="sx" aria-label="Đóng">✕</button></div><div class="sh2" style="margin-top:0">👤 Tài khoản</div><div class="sub gl-info" style="margin-bottom:10px"></div><button class="p w gl-in" type="button">🔐 Đăng nhập Google</button><button class="g gl-out hide" type="button">Đăng xuất</button><div class="sh2">📁 Phòng đã tạo</div><div id="mine" class="slist sub">Đang tải...</div><div class="sh2">🕘 Gần đây</div><div id="recent" class="slist sub"></div></aside>
 <div class="scrim" id="scrim"></div>
 <main>
 
@@ -273,6 +273,7 @@ img{max-width:100%}
       <input type="text" id="jcode" placeholder="MÃ PHÒNG" maxlength="5">
       <button class="p w" id="jn">Vào</button></div>
   </div>
+  <div class="card scard"><h2>🔄 Đồng bộ máy tính và điện thoại</h2><div class="sub gl-info" style="margin-bottom:10px"></div><button class="p w gl-in" type="button">🔐 Đăng nhập Google để đồng bộ</button><button class="g gl-out hide" type="button">Đăng xuất</button></div>
   <div class="msg" id="hm"></div>
 </section>
 
@@ -326,8 +327,19 @@ img{max-width:100%}
 <script type="module">
 import {firebaseConfig} from './firebase-config.js';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import {getAuth,signInAnonymously} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {getAuth,signInAnonymously,onAuthStateChanged,GoogleAuthProvider,signInWithPopup,linkWithPopup,signInWithCredential,signOut} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {getFirestore,doc,collection,getDoc,setDoc,updateDoc,onSnapshot,query,where} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+var FB={};
+async function fbLogin(){
+  var au=FB.au,prov=new GoogleAuthProvider();prov.setCustomParameters({prompt:'select_account'});
+  try{
+    if(au.currentUser&&au.currentUser.isAnonymous)await linkWithPopup(au.currentUser,prov);
+    else await signInWithPopup(au,prov)
+  }catch(e){
+    if(e&&(e.code==='auth/credential-already-in-use'||e.code==='auth/email-already-in-use')){
+      var cred=GoogleAuthProvider.credentialFromError(e);if(!cred)throw e;await signInWithCredential(au,cred)
+    }else throw e}}
+async function fbLogout(){await signOut(FB.au)}
 function wrap(s){return{exists:s.exists(),data:function(){return s.data()},id:s.id}}
 function makeDb(fs){return{
   byHost:function(uid,cb,eb){return onSnapshot(query(collection(fs,'rooms'),where('hostId','==',uid)),function(q){cb(q.docs.map(function(d){return{id:d.id,data:d.data()}}))},eb)},
@@ -378,7 +390,12 @@ function cls(s){return String(s).replace(/[^\w-]/g,'_')}
 function shuf(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
 
 var ready=(async function(){
-  try{var app=initializeApp(firebaseConfig),cr=await signInAnonymously(getAuth(app));S.id=cr.user.uid;S.db=makeDb(getFirestore(app))}catch(e){console.error(e)}
+  try{
+    var app=initializeApp(firebaseConfig),au=getAuth(app);FB.au=au;
+    var u0=await new Promise(function(res){var un=onAuthStateChanged(au,function(x){un();res(x)})});
+    if(!u0)u0=(await signInAnonymously(au)).user;
+    S.u=u0;S.id=u0.uid;S.db=makeDb(getFirestore(app))
+  }catch(e){console.error(e)}
   S.sample=SAMPLE;
   if(!S.id){S.id=ls('qz_uid')||('g'+Math.random().toString(36).slice(2,10));ls('qz_uid',S.id)}
   S.id=cls(S.id);
@@ -386,8 +403,8 @@ var ready=(async function(){
 
 S.name=ls('qz_name')||'';$('nm').value=S.name;
 var AVS=['🦊','🐼','🐯','🐸','🐙','🦄','🐧','🐶','🐱','🦁','🐵','🐨'];S.av=ls('qz_av')||AVS[Math.floor(Math.random()*AVS.length)];
-AVS.forEach(function(a){var b=el('button','av',a);b.type='button';b.setAttribute('aria-label','Chọn avatar '+a);if(a===S.av)b.classList.add('on');b.onclick=function(){S.av=a;ls('qz_av',a);Array.prototype.forEach.call($('avs').children,function(x){x.classList.toggle('on',x===b)})};$('avs').appendChild(b)});
-function getName(){var n=$('nm').value.trim();if(!n){msg('hm','Hãy nhập tên của bạn trước.',true);$('nm').focus();return null}S.name=n;ls('qz_name',n);return n}
+AVS.forEach(function(a){var b=el('button','av',a);b.type='button';b.setAttribute('aria-label','Chọn avatar '+a);if(a===S.av)b.classList.add('on');b.onclick=function(){S.av=a;ls('qz_av',a);saveProfile();Array.prototype.forEach.call($('avs').children,function(x){x.classList.toggle('on',x===b)})};$('avs').appendChild(b)});
+function getName(){var n=$('nm').value.trim();if(!n){msg('hm','Hãy nhập tên của bạn trước.',true);$('nm').focus();return null}S.name=n;ls('qz_name',n);saveProfile();return n}
 
 $('mk').onclick=async function(){
   var n=getName();if(!n)return;msg('hm','Đang tạo phòng...');await ready;
@@ -432,6 +449,35 @@ function renderProg(){
 }
 $('cp').onclick=function(){try{navigator.clipboard.writeText(location.href);$('cp').textContent='Đã sao chép ✓'}catch(e){$('cp').textContent='Mã: '+S.code}};
 
+var profTimer=null;
+function saveProfile(){
+  if(!S.db||!S.id)return;clearTimeout(profTimer);
+  profTimer=setTimeout(function(){S.db.doc('users/'+S.id).set({name:S.name||'',av:S.av||'',recent:recents().slice(0,15),updatedAt:Date.now()}).catch(function(){})},800)}
+async function loadProfile(){
+  try{
+    var d=await S.db.doc('users/'+S.id).get();
+    if(d.exists){
+      var p=d.data()||{};
+      if(p.name&&!S.name){S.name=p.name;ls('qz_name',p.name);$('nm').value=p.name}
+      if(p.av&&!ls('qz_av')){S.av=p.av;Array.prototype.forEach.call($('avs').children,function(x){x.classList.toggle('on',x.textContent===S.av)})}
+      var m={};(p.recent||[]).concat(recents()).forEach(function(x){if(x&&x.code&&(!m[x.code]||(x.t||0)>(m[x.code].t||0)))m[x.code]=x});
+      var a=Object.keys(m).map(function(k){return m[k]}).sort(function(x,y){return (y.t||0)-(x.t||0)}).slice(0,15);
+      ls('qz_recent',JSON.stringify(a));renderRecent()}
+    saveProfile()}catch(e){}}
+function renderAcct(){
+  var u=S.u,anon=!u||u.isAnonymous;
+  document.querySelectorAll('.gl-in').forEach(function(b){b.classList.toggle('hide',!anon)});
+  document.querySelectorAll('.gl-out').forEach(function(b){b.classList.toggle('hide',anon)});
+  document.querySelectorAll('.gl-info').forEach(function(e){e.textContent=anon?'Chưa đăng nhập: danh sách phòng chỉ nằm trên thiết bị này. Đăng nhập Google ở cả máy tính và điện thoại để dùng chung dữ liệu.':'✅ Đã đồng bộ với '+(u.email||u.displayName||'tài khoản Google')+'. Đăng nhập cùng tài khoản trên thiết bị khác để thấy cùng dữ liệu.'})}
+function authErr(e){
+  var c=(e&&e.code)||'',t={'auth/popup-blocked':'Trình duyệt đang chặn cửa sổ đăng nhập, hãy cho phép cửa sổ bật lên rồi thử lại.','auth/popup-closed-by-user':'Bạn đã đóng cửa sổ đăng nhập.','auth/cancelled-popup-request':'Bạn đã đóng cửa sổ đăng nhập.','auth/operation-not-allowed':'Chưa bật đăng nhập Google trong Firebase (Authentication → Sign-in method → Google).','auth/unauthorized-domain':'Tên miền web chưa được thêm vào Authorized domains trong Firebase.'}[c]||('Không đăng nhập được'+(c?' ('+c+')':'')+'. Nếu đang mở trong Zalo hoặc Facebook, hãy mở bằng Chrome hoặc Safari.');
+  document.querySelectorAll('.gl-info').forEach(function(x){x.textContent='⚠️ '+t})}
+document.querySelectorAll('.gl-in').forEach(function(b){b.onclick=async function(){b.disabled=true;try{await fbLogin();location.reload()}catch(e){authErr(e);b.disabled=false}}});
+document.querySelectorAll('.gl-out').forEach(function(b){b.onclick=async function(){try{await fbLogout()}catch(e){}location.reload()}});
+ready.then(function(){
+  renderAcct();
+  if(S.u&&S.u.displayName&&!S.name){S.name=S.u.displayName;$('nm').value=S.name}
+  if(S.db&&S.id)loadProfile()});
 function fmtDate(t){try{return new Date(t).toLocaleDateString('vi-VN')}catch(e){return ''}}
 function sitem(code,title,sub,icon){var b=el('button','sitem');b.appendChild(document.createTextNode(icon+' '+title));b.appendChild(el('small','',code+(sub?' · '+sub:'')));b.onclick=function(){$('side').classList.add('hide');location.hash='r-'+code};return b}
 function renderMine(){var box=$('mine');box.textContent='';var a=(S.mine||[]).slice().sort(function(x,y){return (y.data.createdAt||0)-(x.data.createdAt||0)});
@@ -439,7 +485,7 @@ function renderMine(){var box=$('mine');box.textContent='';var a=(S.mine||[]).sl
   a.forEach(function(x){var d=x.data;box.appendChild(sitem(x.id,d.title||x.id,fmtDate(d.createdAt),d.mode==='homework'?'📚':'🎮'))})}
 function recents(){try{return JSON.parse(ls('qz_recent')||'[]')}catch(e){return[]}}
 function renderRecent(){var box=$('recent');box.textContent='';var a=recents();if(!a.length){box.textContent='Chưa có.';return}a.forEach(function(x){box.appendChild(sitem(x.code,x.title,'','🕘'))})}
-function remember(code,title){var a=recents().filter(function(x){return x.code!==code});a.unshift({code:code,title:title});ls('qz_recent',JSON.stringify(a.slice(0,15)))}
+function remember(code,title){var r0=recents()[0];if(S.lastRem===code&&r0&&r0.code===code&&r0.title===title)return;S.lastRem=code;var a=recents().filter(function(x){return x.code!==code});a.unshift({code:code,title:title,t:Date.now()});ls('qz_recent',JSON.stringify(a.slice(0,15)));saveProfile()}
 $('sbtn').onclick=function(){$('side').classList.toggle('hide');renderRecent();renderMine()};
 $('sx').onclick=function(){$('side').classList.add('hide')};
 $('scrim').onclick=function(){$('side').classList.add('hide')};
