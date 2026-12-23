@@ -293,8 +293,8 @@ img{max-width:100%}
     <div class="row" style="margin:0 0 6px"><input type="password" id="akey" placeholder="Khóa API Gemini (bắt đầu bằng AIza...)" autocomplete="off" style="margin:0;flex:1;min-width:200px"><button class="g" id="aks">Lưu khóa</button></div>
     <div class="row" style="margin:0 0 6px"><input type="text" id="amodel" placeholder="Tên model (không bắt buộc, để trống = tự chọn)" autocomplete="off" style="margin:0;flex:1;min-width:200px"></div>
     <div class="sub" style="margin-bottom:10px">Khóa lấy miễn phí ở aistudio.google.com. Khóa chỉ lưu trong trình duyệt của bạn (chủ phòng). Người tham gia không cần khóa. Với gói miễn phí, Google có thể dùng nội dung gửi lên để cải thiện sản phẩm, nên đừng tải tài liệu riêng tư.</div>
-    <div id="drop" tabindex="0">Bấm để chọn, kéo thả hoặc dán ảnh / PDF / tệp .txt .md .csv .json<br><small>AI chỉ trích nguyên văn câu hỏi có sẵn, không tự thêm hay sửa.</small></div>
-    <input id="file" type="file" accept="image/*,application/pdf,.pdf,.txt,.md,.csv,.json,text/plain" multiple hidden>
+    <div id="drop" tabindex="0">Bấm để chọn, kéo thả hoặc dán ảnh / PDF / Word (.docx) / tệp .txt .md .csv .json<br><small>AI chỉ trích nguyên văn câu hỏi có sẵn, không tự thêm hay sửa.</small></div>
+    <input id="file" type="file" accept="image/*,application/pdf,.pdf,.docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,.txt,.md,.csv,.json,text/plain" multiple hidden>
     <div id="prev"></div>
     <div class="row"><button class="p" id="go" disabled>Trích câu hỏi</button><button class="g hide" id="ed">✏️ Sửa câu hỏi & đáp án</button><button class="g hide" id="gex">💡 Tạo giải thích</button></div>
     <div class="row"><button class="p hide" id="stt">▶ Bắt đầu cho mọi người</button><button class="g hide" id="stp">⏸ Về phòng chờ</button><span class="sub" id="sts"></span></div>
@@ -504,7 +504,8 @@ function onRes(snap){
 /* ---------- upload & extraction ---------- */
 var drop=$('drop'),inp=$('file'),go=$('go');
 function addFiles(list){Array.prototype.forEach.call(list,function(f){
-  if(f.type.indexOf('image/')===0||isPdf(f)||/\.(txt|md|csv|json)$/i.test(f.name)||f.type==='text/plain')S.files.push(f);
+  if(/\.doc$/i.test(f.name)||f.type==='application/msword'){msg('st','Tệp .doc (Word cũ) chưa đọc được. Hãy mở bằng Word, chọn Lưu thành (Save As) → định dạng .docx hoặc PDF rồi tải lên.',true);return}
+  if(f.type.indexOf('image/')===0||isPdf(f)||isDocx(f)||/\.(txt|md|csv|json)$/i.test(f.name)||f.type==='text/plain')S.files.push(f);
   else msg('st','Bỏ qua "'+f.name+'": chỉ hỗ trợ ảnh, PDF và tệp văn bản.',true)});renderPrev()}
 function renderPrev(){var p=$('prev');p.textContent='';
   S.files.forEach(function(f,i){var c=el('div','chip');
@@ -544,6 +545,45 @@ function addTimg(b,key){var im=el('img','timg');im.alt='Ảnh đáp án';im.styl
 function getImg(key){S.imgc=S.imgc||{};
   if(!S.imgc[key])S.imgc[key]=S.db.doc('rooms/'+S.code+'/images/'+key).get().then(function(d){return d.exists?d.data().d:null}).catch(function(){S.imgc[key]=null;return null});
   return S.imgc[key]}
+function isDocx(f){return /\.docx$/i.test(f.name)||f.type==='application/vnd.openxmlformats-officedocument.wordprocessingml.document'}
+var mmP=null;
+function loadMammoth(){
+  if(window.mammoth)return Promise.resolve(window.mammoth);
+  if(mmP)return mmP;
+  var urls=['https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js','https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js'];
+  mmP=new Promise(function(res,rej){(function next(i){
+    if(i>=urls.length){mmP=null;return rej(new Error('Không tải được bộ đọc Word'))}
+    var sc=document.createElement('script');sc.src=urls[i];
+    sc.onload=function(){window.mammoth?res(window.mammoth):next(i+1)};sc.onerror=function(){next(i+1)};
+    document.head.appendChild(sc)})(0)});
+  return mmP}
+function htmlToText(root){
+  var out='';
+  (function walk(e){
+    if(e.nodeType===3){out+=e.nodeValue;return}
+    if(e.nodeType!==1)return;
+    var t=e.tagName.toLowerCase();
+    if(t==='img'){out+=' '+(e.getAttribute('alt')||'')+' ';return}
+    if(t==='br'){out+='\n';return}
+    var m=(t==='strong'||t==='b')?'**':(t==='u'?'__':'');
+    if(t==='li')out+='- ';
+    out+=m;Array.prototype.forEach.call(e.childNodes,walk);out+=m;
+    if(t==='td'||t==='th')out+=' | ';
+    if(/^(p|div|li|h[1-6]|tr|table|ul|ol)$/.test(t))out+='\n'})(root);
+  return out.replace(/\*\*\s*\*\*/g,'').replace(/__\s*__/g,'').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim()}
+async function docxToText(f,dimgs){
+  var m=await loadMammoth(),buf=await f.arrayBuffer();
+  var res=await m.convertToHtml({arrayBuffer:buf},{styleMap:['u => u'],convertImage:m.images.imgElement(async function(img){
+    if(dimgs.length>=60)return{src:''};
+    try{
+      var b64=await img.read('base64'),bin=atob(b64),arr=new Uint8Array(bin.length);
+      for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+      if(arr.length<1200)return{src:''};
+      var r=await fileToJpeg(new Blob([arr],{type:img.contentType||'image/png'}));
+      dimgs.push(r.d);return{src:'',alt:'[HÌNH '+dimgs.length+']'}
+    }catch(e){return{src:''}}})});
+  return htmlToText(new DOMParser().parseFromString(res.value,'text/html').body)}
+function cT(t){return String(t==null?'':t).replace(/\[HÌNH\s*\d+\]/gi,'').trim()}
 function isPdf(f){return f.type==='application/pdf'||/\.pdf$/i.test(f.name)}
 var pdfP=null,PV='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 function loadPdfJs(){
@@ -566,8 +606,9 @@ go.onclick=async function(){
   if(!S.sample){msg('st','Chưa có quyền gọi Claude để trích câu hỏi.',true);return}
   go.disabled=true;msg('st','Claude đang đọc và trích câu hỏi nguyên văn...');
   try{
-    var imgs=S.files.filter(function(f){return f.type.indexOf('image/')===0}),pdfs=S.files.filter(isPdf),txts=S.files.filter(function(f){return f.type.indexOf('image/')!==0&&!isPdf(f)}),text='',cut=false;
+    var imgs=S.files.filter(function(f){return f.type.indexOf('image/')===0}),pdfs=S.files.filter(isPdf),docs=S.files.filter(isDocx),txts=S.files.filter(function(f){return f.type.indexOf('image/')!==0&&!isPdf(f)&&!isDocx(f)}),text='',cut=false,dimgs=[];
     for(var i=0;i<txts.length;i++)text+='\n--- '+txts[i].name+' ---\n'+(await readText(txts[i])).slice(0,40000);
+    for(var dj=0;dj<docs.length;dj++){msg('st','Đang đọc tệp Word "'+docs[dj].name+'"...');text+='\n--- '+docs[dj].name+' ---\n'+(await docxToText(docs[dj],dimgs)).slice(0,60000)}
     var lim=await S.sample.limits();
     if((imgs.length||pdfs.length)&&!(lim&&lim.images)){msg('st','Môi trường hiện tại chưa hỗ trợ gửi ảnh.',true);go.disabled=false;return}
     for(var k=0;k<pdfs.length;k++){msg('st','Đang xử lý PDF "'+pdfs[k].name+'"...');var pr=await pdfToImages(pdfs[k],20);imgs=imgs.concat(pr.blobs);if(pr.pages>20)cut=true}
@@ -576,16 +617,24 @@ go.onclick=async function(){
     var prompt='Nhiệm vụ: TRÍCH XUẤT câu hỏi trắc nghiệm có sẵn trong ảnh/tệp đính kèm và phân loại. TUYỆT ĐỐI không tự tạo thêm câu hỏi, không diễn đạt lại, không sửa chữ nào của câu hỏi hay đáp án (giữ nguyên văn, kể cả lỗi chính tả, giữ nguyên thứ tự). Trích đủ mọi câu có trong tài liệu, không bỏ sót.\n'+
     'Phân loại: "part1" = câu chọn MỘT đáp án đúng trong các phương án (A,B,C,D...). "part2" = câu dạng đúng/sai gồm nhiều mệnh đề (a,b,c,d...) mà mỗi mệnh đề đúng hoặc sai; trong đó "correct" là true nếu mệnh đề đúng. Phần "q" của part2 là đoạn dẫn/câu hỏi chung (nguyên văn); "t" là nguyên văn mệnh đề (bỏ nhãn a), b)).\n'+
     'Đáp án: BẮT BUỘC phải có đáp án cho MỌI câu. Nếu tài liệu có đáp án (đánh dấu, gạch chân, in đậm, bảng đáp án, ghi rõ...) thì dùng đúng và đặt "keySrc":true. Nếu tài liệu KHÔNG cho đáp án, hãy tự giải câu hỏi và chọn đáp án đúng nhất (với câu đúng/sai thì xác định từng mệnh đề đúng hay sai) rồi đặt "keySrc":false. Không được để trống đáp án. Với mỗi câu hãy thêm trường "explain": giải thích NGẮN GỌN, dễ hiểu (1 đến 3 câu, tối đa khoảng 220 ký tự) vì sao đáp án đúng là như vậy; với câu đúng/sai thì nêu ngắn mệnh đề nào sai và vì sao. Nếu tài liệu có sẵn lời giải thì rút gọn từ đó. Phần giải thích không được làm thay đổi hay thêm bớt câu hỏi.\nHình minh họa: nếu một câu hỏi có kèm hình vẽ, đồ thị, sơ đồ, bảng hoặc ảnh nằm trong phần đề bài, hãy thêm trường "figure": {"page": số thứ tự ảnh đính kèm (bắt đầu từ 1, đúng theo nhãn "Ảnh 1", "Ảnh 2"...), "box": [ymin, xmin, ymax, xmax]} là khung chữ nhật ôm sát CHỈ phần hình, tọa độ chuẩn hóa từ 0 đến 1000 so với ảnh đó. Không đưa chữ của câu hỏi hay các phương án vào khung. Câu không có hình thì "figure": null. Mỗi câu chỉ lấy một hình.\n'+
-    'Chỉ trả JSON thuần, không markdown, đúng dạng: {"part1":[{"q":"...","options":["...","..."],"answer":0,"keySrc":true,"explain":"...","figure":null}],"part2":[{"q":"...","statements":[{"t":"...","correct":true}],"keySrc":true,"explain":"...","figure":null}]}. "options" không kèm nhãn A,B,C,D; "answer" là chỉ số bắt đầu từ 0. Nếu không có câu loại nào thì để mảng rỗng.'+(text?'\n\nNỘI DUNG TỆP:'+text:'');
+    'Chỉ trả JSON thuần, không markdown, đúng dạng: {"part1":[{"q":"...","options":["...","..."],"answer":0,"keySrc":true,"explain":"...","figure":null}],"part2":[{"q":"...","statements":[{"t":"...","correct":true}],"keySrc":true,"explain":"...","figure":null}]}. "options" không kèm nhãn A,B,C,D; "answer" là chỉ số bắt đầu từ 0. Nếu không có câu loại nào thì để mảng rỗng.'+(docs.length?'\n\nLƯU Ý VỀ TỆP WORD: chữ in đậm được viết là **...**, chữ gạch chân là __...__ (đáp án đúng thường được đánh dấu bằng in đậm hoặc gạch chân, hãy dùng làm căn cứ đáp án); mục danh sách bắt đầu bằng "- ". '+(dimgs.length?'Mỗi hình nhúng trong tệp được thay bằng nhãn [HÌNH n]. Với câu có hình trong phần đề bài, hãy trả "figure": {"ref": n} (n là số trong nhãn) thay cho page/box. Nếu hình nằm trong phương án đáp án thì với part1 thêm "optionRefs": [n hoặc null theo từng phương án, đúng thứ tự], với part2 thêm "ref": n trong từng mệnh đề. Phải xóa các nhãn [HÌNH n] khỏi chữ của câu hỏi và đáp án.':'Tệp này không có hình.'):'')+(text?'\n\nNỘI DUNG TỆP:'+text:'');
     var o={modelTier:'complex'};if(imgs.length)o.images=imgs;
     var r=await S.sample.json(prompt,o);
-    var p1=(r&&r.part1||[]).filter(function(x){return x&&x.q&&Array.isArray(x.options)&&x.options.length>1}).map(function(x){var ok=Number.isInteger(x.answer)&&x.answer>=0&&x.answer<x.options.length;return{q:String(x.q),options:x.options.map(String),answer:ok?x.answer:0,keySrc:ok&&x.keySrc!==false,explain:String(x.explain||'').slice(0,400),fig:x.figure||null}});
-    var p2=(r&&r.part2||[]).filter(function(x){return x&&x.q&&Array.isArray(x.statements)&&x.statements.length>1}).map(function(x){return{q:String(x.q),statements:x.statements.map(function(s){return{t:String(s.t),correct:!!s.correct}}),keySrc:x.keySrc!==false,explain:String(x.explain||'').slice(0,400),fig:x.figure||null}});
+    var p1=(r&&r.part1||[]).filter(function(x){return x&&x.q&&Array.isArray(x.options)&&x.options.length>1}).map(function(x){var ok=Number.isInteger(x.answer)&&x.answer>=0&&x.answer<x.options.length;return{q:cT(x.q),options:x.options.map(cT),oref:Array.isArray(x.optionRefs)?x.optionRefs:null,answer:ok?x.answer:0,keySrc:ok&&x.keySrc!==false,explain:String(x.explain||'').slice(0,400),fig:x.figure||null}});
+    var p2=(r&&r.part2||[]).filter(function(x){return x&&x.q&&Array.isArray(x.statements)&&x.statements.length>1}).map(function(x){return{q:cT(x.q),statements:x.statements.map(function(s){return{t:cT(s.t),correct:!!s.correct,ref:s.ref||null}}),keySrc:x.keySrc!==false,explain:String(x.explain||'').slice(0,400),fig:x.figure||null}});
     if(!p1.length&&!p2.length)throw new Error('Không tìm thấy câu hỏi nào trong tài liệu');
     var stamp=Date.now().toString(36),saved=0,failed=0,all=[];
     p1.forEach(function(q,i){all.push({q:q,k:stamp+'a'+i})});p2.forEach(function(q,i){all.push({q:q,k:stamp+'b'+i})});
     for(var u=0;u<all.length;u++){
-      var q0=all[u].q,fg=q0.fig;delete q0.fig;
+      var q0=all[u].q,fg=q0.fig,ob=q0.oref;delete q0.fig;delete q0.oref;
+      if(dimgs.length){
+        if(ob&&q0.options){var oi2=[];for(var oj=0;oj<q0.options.length;oj++){var rf=ob[oj];oi2[oj]='';
+          if(rf&&dimgs[rf-1]){var ok2=all[u].k+'o'+oj;try{await S.db.doc('rooms/'+S.code+'/images/'+ok2).set({d:dimgs[rf-1]});oi2[oj]=ok2;saved++}catch(e){failed++}}}
+          if(oi2.some(Boolean))q0.oimg=oi2}
+        if(q0.statements){for(var sj=0;sj<q0.statements.length;sj++){var st0=q0.statements[sj],rf2=st0.ref;delete st0.ref;
+          if(rf2&&dimgs[rf2-1]){var sk=all[u].k+'s'+sj;try{await S.db.doc('rooms/'+S.code+'/images/'+sk).set({d:dimgs[rf2-1]});st0.img=sk;saved++}catch(e){failed++}}}}
+        if(fg&&fg.ref&&dimgs[fg.ref-1]){try{await S.db.doc('rooms/'+S.code+'/images/'+all[u].k).set({d:dimgs[fg.ref-1]});q0.img=all[u].k;saved++}catch(e){failed++}continue}}
+      if(q0.statements)q0.statements.forEach(function(s0){delete s0.ref});
       if(!fg||!Array.isArray(fg.box)||fg.box.length!==4)continue;
       var src=imgs[(fg.page|0)-1];if(!src)continue;
       msg('st','Đang cắt hình cho các câu hỏi ('+(u+1)+'/'+all.length+')...');
