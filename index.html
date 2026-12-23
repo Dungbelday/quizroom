@@ -94,7 +94,6 @@ textarea{margin:0;resize:vertical}
 .rh{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
 .rh h2{margin:0 0 2px;font-size:1.35rem}
 .code{display:inline-block;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1.7rem;font-weight:800;letter-spacing:.3em;padding:6px 6px 6px 20px;border-radius:14px;background:linear-gradient(135deg,rgba(109,40,217,.12),rgba(168,85,247,.2));color:var(--pri);margin-bottom:8px}
-#room.solo .ph{display:none}
 table{width:100%;border-collapse:separate;border-spacing:0 6px;font-size:.95rem}
 th{color:var(--mut);font-weight:600;font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;text-align:left;padding:2px 10px}
 td{background:var(--bg);padding:10px;text-align:left}
@@ -430,7 +429,7 @@ $('stt').onclick=function(){S.db.doc('rooms/'+S.code).update({status:'started',s
 $('stp').onclick=function(){S.db.doc('rooms/'+S.code).update({status:'waiting'}).catch(function(e){msg('st','Lỗi: '+(e.message||e.code),true)})};
 function pills(box,arr){box.textContent='';var h=el('div','sub',arr.length+' người trong phòng');h.style.marginBottom='8px';box.appendChild(h);var w=el('div','pills');arr.forEach(function(m,i){var p=el('span','pill');p.style.animationDelay=(i%10)*0.04+'s';p.appendChild(el('i','',m.av||'🙂'));p.appendChild(document.createTextNode(m.name+(m.id===S.id?' (bạn)':'')));w.appendChild(p)});box.appendChild(w)}
 function onMem(snap){var a=snap.docs.map(function(d){var x=d.data();return{id:d.id,name:x.name||'?',av:x.av,done:x.done,total:x.total,marks:x.marks,ver:x.ver}});S.mem=a;pills($('wmem'),a);pills($('mem'),a);renderProg()}
-function writeProg(){if(!S.db||!S.code||!S.q)return;S.db.doc('rooms/'+S.code+'/members/'+S.id).update({done:S.q.done,total:S.q.total,marks:(S.marks||[]).slice(),ver:S.ver||'',updatedAt:Date.now()}).catch(function(){})}
+function writeProg(){if(!S.db||!S.code||!S.q)return;S.db.doc('rooms/'+S.code+'/members/'+S.id).update({done:S.q.done,total:S.q.total,marks:(S.marks||[]).slice(),ver:S.ver||'',updatedAt:Date.now(),run:{ver:S.ver||'',ord:S.ord||null,done:S.q.done,score:S.q.score,s1:S.q.s1,s2:S.q.s2,streak:S.streak||0,marks:(S.marks||[]).slice()}}).catch(function(){})}
 function renderProg(){
   var box=$('prog');box.textContent='';
   var r=S.room,arr=(S.mem||[]).slice();
@@ -531,7 +530,7 @@ function onRoom(snap){
   $('stt').classList.toggle('hide',!(host&&r.quiz&&r.status!=='started'&&!hw));$('stp').classList.toggle('hide',!(host&&r.status==='started'&&!hw));$('sts').textContent=host&&r.quiz?(hw?'Bài tập về nhà: mọi người làm bất cứ lúc nào':r.status==='started'?'Đang diễn ra: mọi người đang làm bài':'Đang ở phòng chờ'):'';
   var play=r.quiz&&(host||hw||r.status==='started');if(!play){$('wait').classList.toggle('hide',host);$('wmsg').textContent=r.quiz?'Đang chờ chủ phòng bấm Bắt đầu...':(hw?'Bài tập chưa sẵn sàng, hãy quay lại sau.':'Chủ phòng chưa tải đề lên.');$('quiz').classList.add('hide');$('room').classList.remove('solo');endPlay();S.ver=null;return}
   $('wait').classList.add('hide');
-  var key=r.quizVer+':'+(r.startedAt||0);if(S.ver!==key){S.ver=key;startPlay()}
+  var key=r.quizVer+':'+(r.startedAt||0);if(S.ver!==key){S.ver=key;initPlay()}
 }
 function onRes(snap){
   S.res={};snap.docs.forEach(function(d){S.res[d.id]=d.data()});renderHist();
@@ -748,24 +747,53 @@ async function finish(){
     $('fd').textContent+=' · Đã lưu kết quả vào phòng'}catch(e){$('fd').textContent+=' · Không lưu được kết quả: '+(e.message||e.code)}
   f.scrollIntoView({behavior:'smooth',block:'center'});
 }
-$('redo').onclick=function(){startPlay()};$('exitq').onclick=endPlay;$('resume').onclick=function(){if(S.q&&S.q.done===S.q.total)startPlay();else enterPlay()};
+$('redo').onclick=function(){startPlay()};$('exitq').onclick=endPlay;$('resume').onclick=function(){if(S.items&&S.q&&S.q.done<S.q.total)enterPlay();else startPlay()};
 
 /* ---------- giao diện làm bài kiểu từng câu ---------- */
 var PAL=['#3b82f6','#f59e0b','#8b5cf6','#06b6d4','#ec4899','#14b8a6','#f97316','#6366f1'],SH=['▲','◆','●','■','★','⬟','✚','⬢'];
-function startPlay(){
-  var z=S.room.quiz,host=S.room.hostId===S.id;
-  var p1=shuf((z.part1||[]).map(function(q){var ix=shuf(q.options.map(function(_,i){return i}));return{t:1,q:q.q,options:ix.map(function(i){return q.options[i]}),answer:ix.indexOf(q.answer),img:q.img||'',oimg:ix.map(function(i){return (q.oimg||[])[i]||''}),ex:q.explain||'',keySrc:host?q.keySrc:true}})),
-      p2=shuf((z.part2||[]).map(function(q){return{t:2,q:q.q,statements:shuf(q.statements),img:q.img||'',ex:q.explain||'',keySrc:host?q.keySrc:true}}));
-  S.items=p1.concat(p2);S.i=0;S.streak=0;S.marks=[];S.items.forEach(function(x){if(x.img)getImg(x.img);(x.oimg||[]).forEach(function(k){if(k)getImg(k)});(x.statements||[]).forEach(function(s){if(s.img)getImg(s.img)})});
-  S.q={score:0,done:0,total:S.items.length,s1:0,s2:0,n1:p1.length,n2:p2.length};
-  $('room').classList.toggle('solo',!host);
+function genOrd(z){
+  return{a:shuf((z.part1||[]).map(function(_,i){return i})).map(function(i){return{i:i,p:shuf(z.part1[i].options.map(function(_,j){return j}))}}),
+         b:shuf((z.part2||[]).map(function(_,i){return i})).map(function(i){return{i:i,p:shuf(z.part2[i].statements.map(function(_,j){return j}))}})}}
+function ordOk(z,o){
+  try{return !!o&&Array.isArray(o.a)&&Array.isArray(o.b)&&o.a.length===(z.part1||[]).length&&o.b.length===(z.part2||[]).length
+    &&o.a.every(function(x){var q=z.part1[x.i];return q&&Array.isArray(x.p)&&x.p.length===q.options.length})
+    &&o.b.every(function(x){var q=z.part2[x.i];return q&&Array.isArray(x.p)&&x.p.length===q.statements.length})}catch(e){return false}}
+function buildItems(z,ord,host){
+  var p1=ord.a.map(function(x){var q=z.part1[x.i],ix=x.p;return{t:1,q:q.q,options:ix.map(function(k){return q.options[k]}),answer:ix.indexOf(q.answer),img:q.img||'',oimg:ix.map(function(k){return (q.oimg||[])[k]||''}),ex:q.explain||'',keySrc:host?q.keySrc:true}}),
+      p2=ord.b.map(function(x){var q=z.part2[x.i],ix=x.p;return{t:2,q:q.q,statements:ix.map(function(k){return q.statements[k]}),img:q.img||'',ex:q.explain||'',keySrc:host?q.keySrc:true}});
+  return{items:p1.concat(p2),n1:p1.length,n2:p2.length}}
+function startPlay(run,quiet){
+  var z=S.room.quiz,host=S.room.hostId===S.id,resumed=!!(run&&ordOk(z,run.ord)),ord=resumed?run.ord:genOrd(z),b=buildItems(z,ord,host);
+  S.ord=ord;S.items=b.items;
+  S.items.forEach(function(x){if(x.img)getImg(x.img);(x.oimg||[]).forEach(function(k){if(k)getImg(k)});(x.statements||[]).forEach(function(s){if(s.img)getImg(s.img)})});
+  if(resumed){S.i=Math.min(run.done|0,S.items.length-1);S.streak=run.streak|0;S.marks=(run.marks||[]).slice();S.q={score:run.score|0,done:run.done|0,total:S.items.length,s1:run.s1|0,s2:run.s2|0,n1:b.n1,n2:b.n2}}
+  else{S.i=0;S.streak=0;S.marks=[];S.q={score:0,done:0,total:S.items.length,s1:0,s2:0,n1:b.n1,n2:b.n2}}
   $('quiz').classList.remove('hide');$('final').classList.add('hide');$('editor').classList.add('hide');
-  enterPlay();var ai=host&&S.items.some(function(x){return x.keySrc===false});
+  if(!quiet)enterPlay();
+  var ai=host&&S.items.some(function(x){return x.keySrc===false});
   $('aiwarn').classList.toggle('hide',!ai);if(ai)$('aiwarn').textContent='🤖 Câu có biểu tượng robot không có đáp án trong tài liệu nên đáp án do AI tự giải, có thể sai. (Chỉ chủ phòng thấy dòng này.)';
-  upd();showQ();writeProg();
+  upd();showQ();writeProg();setResumeLabel();
 }
+function setResumeLabel(){
+  var b=$('resume'),q=S.q;
+  if(S.items&&q&&q.done<q.total)b.textContent=q.done>0?'▶ Làm tiếp ('+q.done+'/'+q.total+' câu)':'▶ Vào làm bài';
+  else if(q&&q.total&&q.done>=q.total)b.textContent='🔁 Làm lại cả bài';
+  else b.textContent='▶ Vào làm bài'}
+async function initPlay(){
+  var key=S.ver,r=S.room,z=r.quiz,host=r.hostId===S.id,run=null,total=(z.part1||[]).length+(z.part2||[]).length;
+  try{var d=await S.db.doc('rooms/'+S.code+'/members/'+S.id).get();if(d.exists){var x=d.data();if(x&&x.run&&x.run.ver===key&&ordOk(z,x.run.ord))run=x.run}}catch(e){}
+  if(S.ver!==key||!S.room||!S.room.quiz)return;
+  var finished=!!run&&(run.done|0)>=total,partial=!!run&&!finished&&(run.done|0)>0;
+  S.items=null;S.q=null;
+  if(host){
+    if(partial)startPlay(run,true);
+    else{$('quiz').classList.remove('hide');$('final').classList.add('hide');$('editor').classList.add('hide');$('aiwarn').classList.add('hide');if(finished)$('resume').textContent='🔁 Làm lại cả bài';else setResumeLabel()}
+    return}
+  if(finished){$('quiz').classList.remove('hide');$('final').classList.add('hide');$('editor').classList.add('hide');$('resume').textContent='🔁 Làm lại cả bài';return}
+  startPlay(partial?run:null)}
+
 function enterPlay(){$('quiz').classList.add('playing');document.body.style.overflow='hidden';$('quiz').scrollTop=0}
-function endPlay(){var was=$('quiz').classList.contains('playing');$('quiz').classList.remove('playing');document.body.style.overflow='';if(was)window.scrollTo({top:0})}
+function endPlay(){setResumeLabel();var was=$('quiz').classList.contains('playing');$('quiz').classList.remove('playing');document.body.style.overflow='';if(was)window.scrollTo({top:0})}
 function showQ(){
   var q=S.q,it=S.items[S.i],P=$('play');P.textContent='';
   var top=el('div','ptop');top.appendChild(el('span','pchip','Phần '+it.t+' · Câu '+(S.i+1)+'/'+q.total));top.appendChild(el('span','pchip',S.streak>1?'🔥 '+S.streak+' liên tiếp':'Đúng '+q.score));var ex=el('button','pchip','✕ Thoát');ex.style.border='0';ex.style.cursor='pointer';ex.onclick=endPlay;top.appendChild(ex);P.appendChild(top);
