@@ -256,7 +256,7 @@ img{max-width:100%}
 </head>
 <body>
 <div class="topbar"><button class="sbtn" id="sbtn">📁 Phòng đã tạo</button><span class="brand">QuizRoom</span></div>
-<aside class="side hide" id="side"><div class="sh"><b>📁 Phòng đã tạo</b><button class="g xs" id="sx" aria-label="Đóng">✕</button></div><div class="sh2" style="margin-top:0">👤 Tài khoản</div><div class="sub gl-info" style="margin-bottom:10px"></div><button class="p w gl-in" type="button">🔐 Đăng nhập Google</button><button class="g gl-out hide" type="button">Đăng xuất</button><div class="sh2">📁 Phòng đã tạo</div><div id="mine" class="slist sub">Đang tải...</div><div class="sh2">🕘 Gần đây</div><div id="recent" class="slist sub"></div></aside>
+<aside class="side hide" id="side"><div class="sh"><b>📁 Phòng đã tạo</b><button class="g xs" id="sx" aria-label="Đóng">✕</button></div><div class="sh2" style="margin-top:0">👤 Tài khoản</div><div class="sub gl-info" style="margin-bottom:10px"></div><button class="p w gl-in" type="button">🔐 Đăng nhập Google</button><button class="g gl-out hide" type="button">Đăng xuất</button><div class="sub" id="uidline" style="margin-top:8px;word-break:break-all;font-size:.75rem"></div><div class="sh2">📁 Phòng đã tạo</div><div id="mine" class="slist sub">Đang tải...</div><div class="sh2">🕘 Gần đây</div><div id="recent" class="slist sub"></div></aside>
 <div class="scrim" id="scrim"></div>
 <main>
 
@@ -325,9 +325,9 @@ img{max-width:100%}
 
 <script type="module">
 import {firebaseConfig} from './firebase-config.js';
-import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {initializeApp,deleteApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {getAuth,signInAnonymously,onAuthStateChanged,GoogleAuthProvider,signInWithPopup,linkWithPopup,signInWithCredential,signOut} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import {getFirestore,doc,collection,getDoc,setDoc,updateDoc,onSnapshot,query,where} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import {getFirestore,doc,collection,getDoc,getDocs,setDoc,updateDoc,onSnapshot,query,where} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 var FB={};
 async function fbLogin(){
   var au=FB.au,prov=new GoogleAuthProvider();prov.setCustomParameters({prompt:'select_account'});
@@ -336,7 +336,18 @@ async function fbLogin(){
     else await signInWithPopup(au,prov)
   }catch(e){
     if(e&&(e.code==='auth/credential-already-in-use'||e.code==='auth/email-already-in-use')){
-      var cred=GoogleAuthProvider.credentialFromError(e);if(!cred)throw e;await signInWithCredential(au,cred)
+      var cred=GoogleAuthProvider.credentialFromError(e);if(!cred)throw e;
+      var oldUid=au.currentUser&&au.currentUser.uid,tmp=null;
+      try{
+        tmp=initializeApp(firebaseConfig,'mig'+Date.now());
+        var tu=(await signInWithCredential(getAuth(tmp),cred)).user;
+        if(oldUid&&tu.uid!==oldUid){
+          var qs=await getDocs(query(collection(FB.fs,'rooms'),where('hostId','==',oldUid)));
+          await Promise.all(qs.docs.map(function(d){return updateDoc(d.ref,{hostId:tu.uid})}))
+        }
+      }catch(x){console.warn('migrate',x)}
+      finally{if(tmp){try{await deleteApp(tmp)}catch(y){}}}
+      try{await signInWithCredential(au,cred)}catch(z){await signInWithPopup(au,prov)}
     }else throw e}}
 async function fbLogout(){await signOut(FB.au)}
 function wrap(s){return{exists:s.exists(),data:function(){return s.data()},id:s.id}}
@@ -393,7 +404,7 @@ var ready=(async function(){
     var app=initializeApp(firebaseConfig),au=getAuth(app);FB.au=au;
     var u0=await new Promise(function(res){var un=onAuthStateChanged(au,function(x){un();res(x)})});
     if(!u0)u0=(await signInAnonymously(au)).user;
-    S.u=u0;S.id=u0.uid;S.db=makeDb(getFirestore(app))
+    S.u=u0;S.id=u0.uid;FB.fs=getFirestore(app);S.db=makeDb(FB.fs)
   }catch(e){console.error(e)}
   S.sample=SAMPLE;
   if(!S.id){S.id=ls('qz_uid')||('g'+Math.random().toString(36).slice(2,10));ls('qz_uid',S.id)}
@@ -465,6 +476,7 @@ async function loadProfile(){
     saveProfile()}catch(e){}}
 function renderAcct(){
   var u=S.u,anon=!u||u.isAnonymous;
+  if($('uidline'))$('uidline').textContent=S.id?'Mã tài khoản (UID): '+S.id:'';
   document.querySelectorAll('.gl-in').forEach(function(b){b.classList.toggle('hide',!anon)});
   document.querySelectorAll('.gl-out').forEach(function(b){b.classList.toggle('hide',anon)});
   document.querySelectorAll('.gl-info').forEach(function(e){e.textContent=anon?'Chưa đăng nhập: danh sách phòng chỉ nằm trên thiết bị này. Đăng nhập Google ở cả máy tính và điện thoại để dùng chung dữ liệu.':'✅ Đã đồng bộ với '+(u.email||u.displayName||'tài khoản Google')+'. Đăng nhập cùng tài khoản trên thiết bị khác để thấy cùng dữ liệu.'})}
@@ -477,6 +489,7 @@ ready.then(function(){
   renderAcct();
   if(S.u&&S.u.displayName&&!S.name){S.name=S.u.displayName;$('nm').value=S.name}
   if(S.db&&S.id)loadProfile()});
+function roleTxt(r){if(!r)return '';return r.hostId===S.id?' · ✅ Bạn là chủ phòng':' · 👤 Bạn đang vào với vai trò người tham gia (nếu bạn là người tạo phòng, hãy đăng nhập Google bằng đúng tài khoản đã dùng khi tạo)'}
 function fmtDate(t){try{return new Date(t).toLocaleDateString('vi-VN')}catch(e){return ''}}
 function sitem(code,title,sub,icon){var b=el('button','sitem');b.appendChild(document.createTextNode(icon+' '+title));b.appendChild(el('small','',code+(sub?' · '+sub:'')));b.onclick=function(){$('side').classList.add('hide');location.hash='r-'+code};return b}
 function renderMine(){var box=$('mine');box.textContent='';var a=(S.mine||[]).slice().sort(function(x,y){return (y.data.createdAt||0)-(x.data.createdAt||0)});
@@ -525,7 +538,7 @@ window.addEventListener('hashchange',route);
 function onRoom(snap){
   if(!snap.exists){$('rtitle').textContent='Phòng không tồn tại';return}
   var r=snap.data();S.room=r;renderProg();
-  $('rtitle').textContent=(r.mode==='homework'?'📚 ':'')+r.title;remember(S.code,r.title);$('rinfo').textContent='Chủ phòng: '+r.hostName;
+  $('rtitle').textContent=(r.mode==='homework'?'📚 ':'')+r.title;remember(S.code,r.title);$('rinfo').textContent='Chủ phòng: '+r.hostName+roleTxt(r);
   var host=r.hostId===S.id,hw=r.mode==='homework';$('hostbox').classList.toggle('hide',!host);$('ed').classList.toggle('hide',!(host&&r.quiz));$('gex').classList.toggle('hide',!(host&&r.quiz));
   $('stt').classList.toggle('hide',!(host&&r.quiz&&r.status!=='started'&&!hw));$('stp').classList.toggle('hide',!(host&&r.status==='started'&&!hw));$('sts').textContent=host&&r.quiz?(hw?'Bài tập về nhà: mọi người làm bất cứ lúc nào':r.status==='started'?'Đang diễn ra: mọi người đang làm bài':'Đang ở phòng chờ'):'';
   var play=r.quiz&&(host||hw||r.status==='started');if(!play){$('wait').classList.toggle('hide',host);$('wmsg').textContent=r.quiz?'Đang chờ chủ phòng bấm Bắt đầu...':(hw?'Bài tập chưa sẵn sàng, hãy quay lại sau.':'Chủ phòng chưa tải đề lên.');$('quiz').classList.add('hide');$('room').classList.remove('solo');endPlay();S.ver=null;return}
@@ -535,7 +548,7 @@ function onRoom(snap){
 function onRes(snap){
   S.res={};snap.docs.forEach(function(d){S.res[d.id]=d.data()});renderHist();
   var arr=Object.keys(S.res).map(function(k){var o=S.res[k];o._id=k;return o});
-  $('rinfo').textContent='Chủ phòng: '+(S.room?S.room.hostName:'')+' · '+arr.length+' người đã làm';
+  $('rinfo').textContent='Chủ phòng: '+(S.room?S.room.hostName:'')+' · '+arr.length+' người đã làm'+roleTxt(S.room);
   var b=$('board');b.textContent='';
   if(!arr.length){b.textContent='Chưa có ai làm bài.';return}
   arr.sort(function(a,c){return (c.best/c.total)-(a.best/a.total)||a.finishedAt-c.finishedAt});
